@@ -35,14 +35,14 @@ Give Orbweaver a web address. It finds where the site keeps its list, reads ever
 
 ## Why Orbweaver
 
-| | |
+| What it does | How |
 | --- | --- |
-| 🕸️ **Learns each site once** | It opens a site in a browser, finds the list or data call behind the page, and remembers it. Later runs rarely need the browser. |
-| 🧠 **Sorts by meaning** | You describe the events you want in plain English. A 67 MB model on your own machine compares each event with your descriptions. |
-| 👍 **Improves with your votes** | Mark an event up or down, and the next run judges similar events by it. |
-| 🔎 **Doesn't guess** | "Dates to be announced" is saved as *not announced*. A missing required fact keeps the event out of the directory. |
-| 🧬 **Merges repeats** | The same event on several sites becomes one record, and every source stays traceable. Merges can be undone. |
-| 🛟 **Survives crashes** | Each record is saved as it's read. Restart within 12 hours and the run continues where it stopped. |
+| **Learns each site once** | It opens a site in a browser, finds the list or data call behind the page, and remembers it. Later runs rarely need the browser. |
+| **Sorts by meaning** | You describe the events you want in plain English. A 67 MB model on your own machine compares each event with your descriptions. |
+| **Improves with your votes** | Mark an event up or down, and the next run judges similar events by it. |
+| **Doesn't guess** | "Dates to be announced" is saved as *not announced*. A missing required fact keeps the event out of the directory. |
+| **Merges repeats** | The same event on several sites becomes one record, and every source stays traceable. Merges can be undone. |
+| **Survives crashes** | Each record is saved as it's read. Restart within 12 hours and the run continues where it stopped. |
 
 ## How it works
 
