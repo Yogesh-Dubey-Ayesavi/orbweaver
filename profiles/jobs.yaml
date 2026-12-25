@@ -1,0 +1,49 @@
+# Same engine, different category: nothing in src/ knows about jobs.
+name: jobs
+version: 1
+schema:
+  vocabulary: https://schema.org/JobPosting
+  select: [title, description, url, hiringOrganization, jobLocation, datePosted, validThrough, employmentType, identifier]
+  extensions:
+    application_url: {type: string, format: uri}
+  required: [title, hiringOrganization, url]
+sources:
+  # Two real public employer boards, both read live (docs/discovery-engine.md). Lever pages carry JSON-LD, so
+  # the profile rules need nothing extra. Greenhouse pages carry none: the source-level fields below read them.
+  - {url: "https://jobs.lever.co/palantir", priority: 1}
+  - url: "https://boards.greenhouse.io/anthropic"
+    priority: 2
+    fields:
+      jobLocation: {selectors: [".job__location"]}
+      hiringOrganization: {xpath: ["string(//title)"], regex: " at ([^|]+)$"}
+discovery:
+  include: [backend engineer, software engineer]
+  exclude: [position filled, applications closed, no longer accepting applications]
+  max_pages_per_run: 100
+  max_depth: 2
+fields:
+  application_url:
+    selectors: ["a.apply", "a[href*='/apply']"]
+    attribute: href
+    parser: url
+  identifier:
+    # Lever UUIDs and Greenhouse numeric ids come from the URL when the page has no identifier.
+    from: [url]
+    regex: "/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|\\d{6,})(?:[/?]|$)"
+deduplication:
+  # An employer's job id means something only inside that employer: key on both.
+  strong_keys: [[hiringOrganization, identifier], [application_url]]
+  # The same title at the same employer in another city is another posting: title and jobLocation must agree
+  # (min) before an automatic merge, and postings dated far apart are never the same posting.
+  # Tuned on real Lever postings (see docs/discovery-engine.md); an identifier or URL key is always better.
+  compare:
+    title: {weight: 3, min: 0.95}      # near-exact: titles differing by one word (a team, a country) are other postings
+    hiringOrganization: 4
+    jobLocation: {weight: 3, min: 0.8}
+    datePosted: 0.5
+  conflicts: [identifier]
+  veto_fields: [datePosted]
+  date_veto_days: 60
+  thresholds: {merge: 0.88, review: 0.70}
+schedule: {discover_every: 3h, refresh_every: 12h}
+expiration: {field: validThrough}

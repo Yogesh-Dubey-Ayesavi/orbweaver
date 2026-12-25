@@ -1,0 +1,23 @@
+# Student competitions, quizzes and contests: neither events nor hackathons, and collected only when asked for.
+# The fields, their rules and the matching are those of hackathons.yaml; only what belongs here differs.
+extends: hackathons.yaml
+name: competitions
+version: 1
+sources:
+  - {url: "https://unstop.com/competitions", priority: 1, include: []}
+  - {url: "https://unstop.com/quizzes", priority: 2, include: []}
+  - {url: "https://internshala.com/competitions/", priority: 3, include: []}
+  - {url: "https://www.hackerearth.com/challenges/", priority: 4, include: []}
+  - {url: "https://www.kaggle.com/competitions", priority: 5, include: []}
+  - {url: "https://www.contesthunt.in/", priority: 6, include: []}
+  - {url: "https://innovateindia.mygov.in/", priority: 7, include: []}
+crawl:
+  at_once: {unstop.com: 4, kaggle.com: 2, hackerearth.com: 3}
+discovery:
+  include: []                     # any subject; what is on a list of competitions is one
+  exclude: [cancelled, canceled, results announced, previous winners]
+  hints: []
+  doubts: []
+admission:
+  strict: false                   # the list vouches for the category
+  block: [cancelled, canceled, postponed, sold out, mock test, speaking test, debugging test, sample listing, tbd, hiring drive, hiring challenge, hiring competition, vacancy, recruitment drive, campus ambassador, internship]

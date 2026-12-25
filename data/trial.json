@@ -1,0 +1,130 @@
+{
+  "sites": [
+    {
+      "name": "DeFy",
+      "listing": [
+        "https://defy.daocommunity.in/"
+      ],
+      "category": "hackathon"
+    },
+    {
+      "name": "Techacks",
+      "listing": [
+        "https://www.techacks.tech/"
+      ],
+      "category": "hackathon"
+    },
+    {
+      "name": "Makeathon",
+      "listing": [
+        "https://makeathon9.mlsctiet.com/"
+      ],
+      "category": "hackathon"
+    },
+    {
+      "name": "Devfolio",
+      "listing": [
+        "https://techacks05.devfolio.co/"
+      ],
+      "category": "hackathon"
+    },
+    {
+      "name": "MLH directory",
+      "listing": [
+        "https://www.mlh.com/seasons/2027/events"
+      ],
+      "category": "hackathon"
+    },
+    {
+      "name": "Hack Canada",
+      "listing": [
+        "https://hackcanada.org/"
+      ],
+      "category": "hackathon"
+    },
+    {
+      "name": "DeltaHacks",
+      "listing": [
+        "https://www.deltahacks.com/"
+      ],
+      "category": "hackathon"
+    },
+    {
+      "name": "Overclock",
+      "listing": [
+        "https://unstop.com/hackathons/overclock-agnel-charities-fr-c-rodrigues-institute-of-technology-vashi-navi-mumbai-1798677"
+      ],
+      "category": "hackathon"
+    },
+    {
+      "name": "Refract",
+      "listing": [
+        "https://unstop.com/hackathons/refract-10-hackathon-university-of-engineering-and-management-kolkata-1817240"
+      ],
+      "category": "hackathon"
+    },
+    {
+      "name": "Hack The New Year",
+      "listing": [
+        "https://luma.com/w63qnqzi"
+      ],
+      "category": "hackathon"
+    },
+    {
+      "name": "Moss Bangalore",
+      "listing": [
+        "https://luma.com/Moss-Inference-Hackathon-BLR"
+      ],
+      "category": "hackathon"
+    },
+    {
+      "name": "Moss Indore",
+      "listing": [
+        "https://luma.com/Moss-Inference-Hackathon-Indore"
+      ],
+      "category": "hackathon"
+    },
+    {
+      "name": "Hackfusion",
+      "listing": [
+        "https://luma.com/dst5xbwh"
+      ],
+      "category": "hackathon"
+    },
+    {
+      "name": "HackBI",
+      "listing": [
+        "https://www.eventbrite.com/e/hackbi-x-tickets-1999722381474"
+      ],
+      "category": "hackathon"
+    },
+    {
+      "name": "Pittsburgh",
+      "listing": [
+        "https://www.eventbrite.com/e/1776-labs-pittsburgh-regional-hackathon-tickets-2002757488561"
+      ],
+      "category": "hackathon"
+    },
+    {
+      "name": "Mage-OS",
+      "listing": [
+        "https://www.eventbrite.com/e/mage-os-hackathon-cusano-milanino-tickets-2004670240654"
+      ],
+      "category": "hackathon"
+    },
+    {
+      "name": "Serverpod",
+      "listing": [
+        "https://www.eventbrite.com/e/build-live-build-together-serverpod-hackathon-tickets-2006182524937"
+      ],
+      "category": "hackathon"
+    },
+    {
+      "name": "Callin online control",
+      "listing": [
+        "https://www.eventbrite.com/e/callinio-hackathon-1-online-48-ore-tickets-2005970749511"
+      ],
+      "category": "hackathon"
+    }
+  ]
+}

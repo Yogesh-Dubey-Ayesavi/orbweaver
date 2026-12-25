@@ -1,0 +1,25 @@
+{
+  "sites": [
+    {
+      "name": "Makeathon",
+      "listing": [
+        "https://makeathon9.mlsctiet.com/"
+      ],
+      "category": "hackathon"
+    },
+    {
+      "name": "Hackfusion",
+      "listing": [
+        "https://luma.com/dst5xbwh"
+      ],
+      "category": "hackathon"
+    },
+    {
+      "name": "Serverpod",
+      "listing": [
+        "https://www.eventbrite.com/e/build-live-build-together-serverpod-hackathon-tickets-2006182524937"
+      ],
+      "category": "hackathon"
+    }
+  ]
+}

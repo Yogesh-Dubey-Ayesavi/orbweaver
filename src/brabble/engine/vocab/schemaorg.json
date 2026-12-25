@@ -1,0 +1,77 @@
+{
+  "vocabulary": "https://schema.org/",
+  "mapping_version": 2,
+  "note": "Hand-maintained subset of schema.org. Add a type or property here to make profiles able to use it. Values are the accepted types; datatypes are Text URL Number Integer Boolean Date DateTime. `many` names the properties a thing commonly has several of; they are kept as lists.",
+  "many": ["performer", "offers", "sponsor", "keywords", "subEvent"],
+  "types": {
+    "Thing": {"parent": null, "properties": {
+      "name": ["Text"], "alternateName": ["Text"], "description": ["Text"], "url": ["URL"],
+      "additionalType": ["Text"], "identifier": ["Text", "URL", "PropertyValue"], "image": ["URL", "ImageObject"], "sameAs": ["URL"]}},
+    "Intangible": {"parent": "Thing", "properties": {}},
+    "Event": {"parent": "Thing", "properties": {
+      "startDate": ["DateTime", "Date"], "endDate": ["DateTime", "Date"], "previousStartDate": ["Date"],
+      "eventStatus": ["Text"], "eventAttendanceMode": ["Text"],
+      "location": ["Place", "VirtualLocation", "PostalAddress", "Text"],
+      "organizer": ["Organization", "Person", "Text"], "performer": ["Organization", "Person"],
+      "sponsor": ["Organization", "Person", "Text"], "audience": ["Audience", "Text"],
+      "offers": ["Offer"], "inLanguage": ["Text"], "isAccessibleForFree": ["Boolean"],
+      "doorTime": ["DateTime"], "duration": ["Text"], "aggregateRating": ["AggregateRating"],
+      "maximumAttendeeCapacity": ["Integer"], "remainingAttendeeCapacity": ["Integer"], "typicalAgeRange": ["Text"], "keywords": ["Text"],
+      "superEvent": ["Event"], "subEvent": ["Event"]}},
+    "EducationEvent": {"parent": "Event", "properties": {}},
+    "BusinessEvent": {"parent": "Event", "properties": {}},
+    "SocialEvent": {"parent": "Event", "properties": {}},
+    "ExhibitionEvent": {"parent": "Event", "properties": {}},
+    "SportsEvent": {"parent": "Event", "properties": {}},
+    "MusicEvent": {"parent": "Event", "properties": {}},
+    "TheaterEvent": {"parent": "Event", "properties": {}},
+    "ComedyEvent": {"parent": "Event", "properties": {}},
+    "DanceEvent": {"parent": "Event", "properties": {}},
+    "ScreeningEvent": {"parent": "Event", "properties": {}},
+    "VisualArtsEvent": {"parent": "Event", "properties": {}},
+    "LiteraryEvent": {"parent": "Event", "properties": {}},
+    "FoodEvent": {"parent": "Event", "properties": {}},
+    "ChildrensEvent": {"parent": "Event", "properties": {}},
+    "SaleEvent": {"parent": "Event", "properties": {}},
+    "Festival": {"parent": "Event", "properties": {}},
+    "ConferenceEvent": {"parent": "Event", "properties": {}},
+    "PerformingArtsEvent": {"parent": "Event", "properties": {}},
+    "CourseInstance": {"parent": "Event", "properties": {}},
+    "EventSeries": {"parent": "Event", "properties": {}},
+    "Hackathon": {"parent": "Event", "properties": {}},
+    "JobPosting": {"parent": "Intangible", "properties": {
+      "title": ["Text"], "hiringOrganization": ["Organization", "Text"],
+      "jobLocation": ["Place", "Text"], "jobLocationType": ["Text"],
+      "applicantLocationRequirements": ["Place", "Text"], "datePosted": ["Date", "DateTime"],
+      "validThrough": ["DateTime", "Date"], "employmentType": ["Text"],
+      "baseSalary": ["MonetaryAmount", "Number"], "salaryCurrency": ["Text"], "directApply": ["Boolean"],
+      "industry": ["Text"], "occupationalCategory": ["Text"], "qualifications": ["Text"],
+      "responsibilities": ["Text"], "skills": ["Text"], "experienceRequirements": ["Text"],
+      "educationRequirements": ["Text"], "jobBenefits": ["Text"], "workHours": ["Text"]}},
+    "Organization": {"parent": "Thing", "properties": {
+      "legalName": ["Text"], "address": ["PostalAddress", "Text"], "email": ["Text"],
+      "telephone": ["Text"], "logo": ["URL", "ImageObject"]}},
+    "Person": {"parent": "Thing", "properties": {
+      "givenName": ["Text"], "familyName": ["Text"], "email": ["Text"], "jobTitle": ["Text"],
+      "affiliation": ["Organization"]}},
+    "Place": {"parent": "Thing", "properties": {
+      "address": ["PostalAddress", "Text"], "geo": ["GeoCoordinates"], "telephone": ["Text"]}},
+    "PostalAddress": {"parent": "Thing", "properties": {
+      "streetAddress": ["Text"], "addressLocality": ["Text"], "addressRegion": ["Text"],
+      "postalCode": ["Text"], "addressCountry": ["Text", "Country"]}},
+    "Country": {"parent": "Thing", "properties": {}},
+    "GeoCoordinates": {"parent": "Intangible", "properties": {"latitude": ["Number"], "longitude": ["Number"]}},
+    "VirtualLocation": {"parent": "Intangible", "properties": {}},
+    "Offer": {"parent": "Intangible", "properties": {
+      "price": ["Number", "Text"], "priceCurrency": ["Text"], "availability": ["Text"],
+      "validFrom": ["DateTime"], "validThrough": ["DateTime"]}},
+    "PropertyValue": {"parent": "Intangible", "properties": {
+      "propertyID": ["Text", "URL"], "value": ["Text", "Number"]}},
+    "MonetaryAmount": {"parent": "Intangible", "properties": {
+      "currency": ["Text"], "value": ["Number"], "minValue": ["Number"], "maxValue": ["Number"]}},
+    "Audience": {"parent": "Intangible", "properties": {"audienceType": ["Text"]}},
+    "AggregateRating": {"parent": "Intangible", "properties": {
+      "ratingValue": ["Number", "Text"], "ratingCount": ["Integer"], "reviewCount": ["Integer"]}},
+    "ImageObject": {"parent": "Thing", "properties": {}}
+  }
+}

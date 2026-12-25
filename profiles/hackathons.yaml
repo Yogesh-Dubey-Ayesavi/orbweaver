@@ -1,0 +1,294 @@
+# Remote, in-person and hybrid hackathons. Schema.org Event plus a few extension fields.
+name: hackathons
+version: 1
+schema:
+  vocabulary: https://schema.org/Event
+  select: [name, url, description, startDate, endDate, location, organizer, eventAttendanceMode]
+  extensions:
+    participation_mode: {type: string, enum: [remote, in_person, hybrid]}
+    edition: {type: string}
+    registration_url: {type: string, format: uri}
+    registration_deadline: {type: string, format: date-time}
+    deadline_kind: {type: string, enum: [registration, submission]}     # submission: no day entries close is given, so the last day to hand in work
+    # *_status says why a fact is missing. not_announced: the page itself says it will come. not_stated: the page gives
+    # none and says nothing about it. Never both a fact and its status.
+    date_status: {type: string, enum: [not_announced, not_stated]}
+    deadline_status: {type: string, enum: [not_announced]}
+    prize_status: {type: string, enum: [not_announced]}
+    prize_pool: {type: string}
+    team_size: {type: string}
+    rounds: {type: integer}
+    entry_fee: {type: string}
+    eligibility: {type: string}
+    themes: {type: array, items: {type: string}}
+  required: [name, url, startDate]
+sources:
+  # Both sources were read live (see docs/discovery-engine.md). Each needed one source-level override
+  # because the listing page does not describe its events the way a single event page does.
+  - url: "https://mlh.io/seasons/2027/events"        # redirects to www.mlh.com; cards carry Microdata but no name
+    priority: 1
+    include: []                                        # every card on this page is a hackathon
+    item_selector: "a[itemtype$='schema.org/Event']"
+    fields:
+      name: {selectors: ["h4"]}
+      url: {selectors: ["meta[itemprop=url]"], attribute: content, parser: url}
+      startDate: {selectors: ["meta[itemprop=startDate]"], attribute: content, parser: datetime}
+      endDate: {selectors: ["meta[itemprop=endDate]"], attribute: content, parser: datetime}
+      location: {selectors: ["span[itemprop=name]"]}
+      participation_mode:
+        selectors: ["meta[itemprop=eventAttendanceMode]"]
+        attribute: content
+        map:
+          "hybrid|MixedEventAttendanceMode": hybrid
+          "in[- ]person|on[- ]?site|on[- ]campus|OfflineEventAttendanceMode": in_person
+          "(fully )?(virtual|remote)\\b|online (hackathon|event|only)|hackathon is online|OnlineEventAttendanceMode": remote
+  - url: "https://devfolio.co/hackathons"             # a Next.js page: events are embedded JSON, keyed by slug
+    priority: 2
+    include: []
+  # Added 2026-12-19: 48 more sources, 24 global and 24 Indian. No per-source overrides yet; each relies on
+  # structured data and the discovery rules below, so coverage per source varies. See the run report.
+  - url: "https://devpost.com/hackathons"   # global: devpost
+    priority: 3
+  - url: "https://dorahacks.io/hackathon"   # global: dorahacks
+    priority: 4
+  - url: "https://ethglobal.com/events"   # global: ethglobal
+    priority: 5
+  - url: "https://taikai.network/hackathons"   # global: taikai
+    priority: 6
+  - url: "https://lablab.ai/event"   # global: lablab
+    priority: 7
+  - url: "https://www.hackathon.com/"   # global: hackathon.com
+    priority: 8
+  - url: "https://www.hackalist.org/"   # global: hackalist
+    priority: 9
+  - url: "https://hackathon.io/events"   # global: hackathon.io
+    priority: 10
+  - url: "https://hackathons.hackclub.com/"   # global: hackclub
+    priority: 11
+  - url: "https://www.eventbrite.com/d/online/hackathon/"   # global: eventbrite
+    priority: 12
+  - url: "https://github.com/mbiesiad/awesome-hackathons"   # global: awesome-hackathons
+    priority: 13
+  - url: "https://www.hackster.io/contests"   # global: hackster
+    priority: 14
+  - url: "https://www.kaggle.com/competitions"   # global: kaggle
+    priority: 15
+  - url: "https://www.spaceappschallenge.org/"   # global: nasa-space-apps
+    priority: 16
+  - url: "https://www.hackjunction.com/"   # global: junction
+    priority: 17
+  - url: "https://angelhack.com/"   # global: angelhack
+    priority: 18
+  - url: "https://www.encode.club/"   # global: encode
+    priority: 19
+  - url: "https://www.colosseum.org/"   # global: colosseum
+    priority: 20
+  - url: "https://earn.superteam.fun/hackathon/"   # global: superteam-earn
+    priority: 21
+  - url: "https://lu.ma/hackathon"   # global: luma-hackathon
+    priority: 22
+  - url: "https://www.challenge.gov/"   # global: challenge.gov
+    priority: 23
+  - url: "https://zindi.africa/hackathons"   # global: zindi
+    priority: 24
+  - url: "https://hackamaps.com/"   # global: hackamaps
+    priority: 25
+  - url: "https://hackathonsnearme.com/"   # global: hackathonsnearme
+    priority: 26
+  - url: "https://unstop.com/hackathons"   # india: unstop
+    priority: 27
+  - url: "https://www.hackerearth.com/challenges/hackathon/"   # india: hackerearth
+    priority: 28
+  - url: "https://internshala.com/competitions/hackathons/"   # india: internshala
+    priority: 29
+  - url: "https://reskilll.com/hackathons"   # india: reskilll
+    priority: 30
+  - url: "https://blogs.reskilll.com/upcoming-hackathons-in-india-2026-complete-list-updated-monthly/"   # india: reskilll-list
+    priority: 31
+  - url: "https://unstop.com/blog/upcoming-hackathons"   # india: unstop-blog
+    priority: 32
+  - url: "https://www.airmeet.com/hub/?p=123494"   # india: airmeet-blr
+    priority: 33
+  - url: "https://whereuelevate.com/blogs/hackathons-in-india-live-list-of-free-paid-events"   # india: whereuelevate
+    priority: 34
+  - url: "https://datahack.analyticsvidhya.com/contest/all/"   # india: analyticsvidhya
+    priority: 35
+  - url: "https://hack2skill.com/"   # india: hack2skill
+    priority: 36
+  - url: "https://www.sih.gov.in/"   # india: sih
+    priority: 37
+  - url: "https://www.techgig.com/hackathon"   # india: techgig
+    priority: 38
+  - url: "https://www.hackquest.io/hackathons"   # india: hackquest
+    priority: 39
+  - url: "https://ethindia.co/"   # india: ethindia
+    priority: 40
+  - url: "https://innovateindia.mygov.in/"   # india: mygov-innovate
+    priority: 41
+  - url: "https://www.startupindia.gov.in/"   # india: startupindia
+    priority: 42
+  - url: "https://msh.meity.gov.in/"   # india: meity-msh
+    priority: 43
+  - url: "https://aim.gov.in/"   # india: aim
+    priority: 44
+  - url: "https://gdg.community.dev/"   # india: gdg-india
+    priority: 45
+  - url: "https://www.townscript.com/in/india/hackathon"   # india: townscript
+    priority: 46
+  - url: "https://insider.in/all-events-in-online/hackathon"   # india: insider
+    priority: 47
+  - url: "https://techfest.org/"   # india: techfest
+    priority: 48
+  - url: "https://skillenza.com/"   # india: skillenza
+    priority: 49
+  - url: "https://www.naukri.com/code360/contests"   # india: code360
+    priority: 50
+discovery:
+  include: [hackathon, hackfest, buildathon, coding challenge]
+  exclude: [hackathon results, previous winners, cancelled, canceled]
+  # Weak evidence, weighed per record by the learner: a hint counts for, a doubt counts against. A record on a
+  # hackathon list needs no hint; with a doubt it must say hackathon in its own name.
+  hints: ['*hack*', ideathon, makeathon, datathon, game jam, codefest, designathon, build challenge, innovation challenge]
+  doubts: [hiring, recruitment, job, internship, webinar, workshop, masterclass, bootcamp, course, meetup, conference, summit,
+           quiz, coding assessment, case competition, case study, ctf, scholarship, treasure hunt, b-plan, business plan, sample, test event, networking, employer, competition, contest, olympiad, trivia, cohort, accelerator, article, research paper, mock test,
+           model united nations, mun, hackerx, womenhack, hacker house,
+           grant, capture the flag, showcase, demo class, specialist, vacancy, sales challenge, drawing challenge]
+  max_pages_per_run: 100
+  max_depth: 2
+fields:
+  # `keys` are names a field goes by inside a site's own data; `not_keys` are words that rule a match out.
+  # The learner (discover learn) matches them against any site, so no site needs its own mapping.
+  name:
+    keys: [title, event title, event name, hackathon name]
+    not_keys: [organisation, organization, organizer, sponsor, user, author, category, theme, tag, chapter]
+  description:
+    keys: [description, details, about, overview, tagline, short description, summary, desc, intro]
+    not_keys: [sponsor, organization, organisation, prize, seo, meta, chapter, community]
+    say: {as: prose}
+  # Structured data (JSON-LD, Microdata, RDFa, embedded JSON) maps automatically by property name.
+  # Rules below fill what it leaves empty. Aliases are labels in the text and also JSON keys.
+  startDate:
+    aliases: [start date, starts, hackathon dates, event dates, event date, starts on, begins on, starts_at]
+    keys: [start, start at, start date, start time, starts, begin at, event start, hackathon start, submission period date, date range, date, dates, start timestamp, start utc, opened at, open at]
+    not_keys: [reg, regn, registration, register, created, updated, approved, published, publish, winner, result, post]
+    parser: date_start
+    later: {status: date_status, words: [date, schedule, timeline], not_words: [registration, register, application, deadline, submission, result, winner, round, interview, shortlist, prize, exam, payment]}
+  endDate:
+    aliases: [end date, ends, hackathon dates, event dates, ends on, ends_at]
+    keys: [end, end at, end date, end time, ends, finish at, event end, hackathon end, end timestamp, end utc, expired at, expire at, closed at, close at]
+    not_keys: [reg, regn, registration, register, created, updated, winner, result]
+    parser: date_end
+  organizer:
+    aliases: [organizer, organiser, organizers, organisers, organizing body, organized by, organised by, hosted by, presented by, conducted by]
+    keys: [organizer, organiser, organization, organisation, organization name, host, hosted by, company, club, college, community]
+    not_keys: [id, logo, url, slug, email, tier, judge, sponsor, mentor, speaker]
+    say: {as: doer, words: [organized, organised, hosted, conducted, presented]}
+  location:
+    aliases: [venue, location]
+    keys: [location, displayed location, venue, city, address, venue address city, place]
+    not_keys: [lat, lng, id, title, type, created, updated, icon]
+  url:
+    keys: [url, link, href, permalink, seo url, public url, event url, detail url, page url, website, website url]
+    not_keys: [image, logo, cover, thumbnail, banner, avatar, gallery, submission, start, subscribe, background, short, twitter, facebook, linkedin, organisation, organization, icon]
+    template: "https://{slug}.devfolio.co/"            # embedded JSON items carry a slug, not a URL
+  participation_mode:
+    from: [eventAttendanceMode]
+    template: "online={is_online}"
+    keys: [mode, event mode, format type, format, attendance mode, region, displayed location, location type, event type, is online, virtual, hybrid, online]
+    map:
+      "online=True": remote
+      "online=False": in_person
+      "^(online|virtual|remote|digital)$": remote
+      "^(offline|physical|onsite|venue)$": in_person
+      "hybrid|MixedEventAttendanceMode": hybrid
+      "in[- ]person|on[- ]?site|on[- ]campus|OfflineEventAttendanceMode": in_person
+      "(fully )?(virtual|remote)\\b|online (hackathon|event|only)|hackathon is online|OnlineEventAttendanceMode": remote
+  edition:
+    from: [name]
+    regex: "\\b(20\\d\\d)\\b"
+  registration_url:
+    keys: [registration url, register url, apply url, application url, external apply url, signup url, regn url, registration link, apply link]
+    # an organiser's profile, a picture or a map is not where one signs up
+    not_keys: [image, img, logo, banner, organizer, organiser, organisation, organization, host, hosting, location, venue, license, calendar]
+    selectors: ["a.register", "a.apply", "a[rel~=register]"]
+    attribute: href
+    parser: url
+  registration_deadline:
+    aliases: [register by, registration ends, registrations close, registration close, registrations end, application deadline, applications due, deadline to register, last date to register, last date for registration, registration closes, registration deadline, last date to apply, applications close, apply by]
+    keys: [registration deadline, registration end, registration end date, registration end at, reg end at, reg end, end regn dt, regn end, signup deadline, entries close at, application deadline, deadline, apply by, last date]
+    not_keys: [show, start, submission, winner, text, stage]
+    must_say: [reg, resgit, signup, appl, entr, enrol, deadline]     # 'endDate' alone is when the event ends, not when entries close
+    parser: datetime
+    later: {status: deadline_status, words: [registration, application, deadline, signup], opens: true, not_words: [result, winner, submission, project, fee, link, payment, confirmation, number, abstract, paper]}
+  prize_pool:
+    later: {status: prize_status, words: [prize, reward, award, bounty], not_words: [winner, result, ceremony, recipient, categories, category, distribution]}
+    aliases: [prize pool, total prizes, prize money, prizes worth, prize, total prize, total prize pool, cash prize, prize amount]
+    plural: true          # ranked prizes arrive as a list and are added up
+    keys: [prize pool, prize amount, total prize, total reward, reward, prize, prize cash, cash, prize money, total prize pool, prize value]
+    not_keys: [id, count, fee, price, ticket]
+    say:
+      as: amount
+      words: [prize, award, reward, bounty, cash, winning, winner]
+      whole: [pool, total, worth, overall, purse]          # these make an amount the whole pool, not one prize
+      # money that is no cash prize: what one pays, what a firm raised, and gifts in kind given a price
+      not_words: [fee, ticket, salary, stipend, raise, raised, funding, invest, investment, revenue, valuation, credit, coupon, voucher,
+                  membership, subscription, vip, pro, premium, lite, access, license, licence, month, noncash, swag, merch, discount, "off", free, referral, bonus, gift, last, previous, past]
+    selectors: [".prize-pool", ".total-prizes"]
+    parser: money
+  team_size:
+    aliases: [team size, teams of, team of]
+    keys: [team size, max team size, min team size, team min, team max, team limit]
+    not_keys: [show]
+  rounds:
+    aliases: [rounds, number of rounds, total rounds, no. of rounds]
+    keys: [rounds, number of rounds, total rounds, round count]
+    not_keys: [id, current, date, show, has, is]      # 'show_rounds: 1' is a switch, not a number of rounds
+    say: {as: count, words: [round, stage, phase], not_words: [funding, seed, investment, interview, announced]}
+    parser: integer
+  entry_fee:
+    aliases: [entry fee, registration fee, participation fee, ticket price]
+    keys: [entry fee, registration fee, participation fee, fee, ticket price, price]
+    not_keys: [prize, id]
+    parser: money
+  eligibility:
+    aliases: [eligibility, who can participate]
+    plural: true
+    keys: [eligibility, eligible, who can apply, open to, filter name, eligibility criteria, audience]
+    not_keys: [invite, url, icon, file, show, id]
+  themes:
+    keys: [theme, themes, theme name, track, tracks, track name, tag, tags, category, categories, topic, required skill, technology, domain, hackathon focus]
+    not_keys: [id, colour, color, url, icon, banner, image]
+deduplication:
+  strong_keys: [[registration_url], [url]]
+  compare: [name, organizer, startDate, location]
+  conflicts: [edition]
+  thresholds: {merge: 0.88, review: 0.70}
+  min_fields: 2          # name + start date is enough; name + organizer alone is not (see match.decide)
+schedule: {discover_every: 6h, refresh_every: 12h, harvest_every: 24h}
+expiration: {field: endDate}
+# How learned sites are judged over time (`discover score` shows the result). A site that scores too low or stops
+# adding anything is retired: skipped, never deleted, read again every `recheck_after`, and back if it has news.
+site_scoring:
+  retire: true            # false: only score, never retire
+  weights: {yield: 0.4, fresh: 0.35, complete: 0.15, reliable: 0.1}
+  good_yield: 30          # this many upcoming records that no other site has earns full marks for yield
+  good_fresh: 10          # this many new records a month earns full marks for freshness
+  retire_below: 25        # out of 100; a site whose records others all have too lands just under this
+  stale_after: 60d        # nothing new for this long: retired whatever its score
+  min_harvests: 6         # never judged on fewer harvests than this ...
+  min_age: 21d            # ... or on less time than this
+  window: 90d             # older harvests no longer count
+  recheck_after: 45d
+  keep: []                # parts of addresses that are never retired, e.g. [devpost.com, unstop.com]
+# What may be listed at all. Everything else is held back with its reason (`discover audit`), never exported, and
+# judged again after every run: a missing fact found later lets a record in, a stricter rule trims what is there.
+admission:
+  strict: true                                   # must prove it is a hackathon; turning up in a search does not
+  must_have: [name, url, startDate, registration_url, registration_deadline]              # without any one of these a listing is never shown
+  one_of:
+    - [location, participation_mode]             # where, or online
+  # What makes a listing worth reading. Raise min_important to be pickier, or move a field up to must_have.
+  important: [registration_url, registration_deadline, prize_pool, team_size, eligibility, organizer, themes, description]
+  min_important: 3
+  block: [cancelled, canceled, postponed, walkathon, sold out, test, q&a, info session, information session, projects, sample listing, tbd]
+  max_ahead: 400d                                # a first day further off than this is a typing error

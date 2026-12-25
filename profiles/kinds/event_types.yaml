@@ -1,0 +1,75 @@
+# The events we want, and those we do not, in plain English. Nothing here is matched word by word: a small offline
+# model reads an event and tells which of these descriptions it is closest to in meaning (src/brabble/engine/kinds.py).
+# To want something new, describe it here in a sentence.
+wanted:
+  Startup Summits: A startup summit or conference for founders and entrepreneurs.
+  Founders' Meetups: A meetup where startup founders meet each other.
+  Entrepreneur Networking Events: A networking event for entrepreneurs and business owners.
+  Investor & VC Meetups: A meetup for investors and venture capital.
+  Angel Investor Events: An event for angel investors.
+  Startup Pitch Nights: A pitch night where startups pitch to investors.
+  Startup Demo Days: A demo day where startups and builders show their products.
+  Tech Conferences: A technology conference.
+  AI & GenAI Conferences: A conference about artificial intelligence and generative AI.
+  Google Developer Events: A Google developer event, GDG or DevFest.
+  Microsoft Developer Events: A Microsoft, Azure or .NET developer event.
+  AWS Community Events: An AWS community day or user group.
+  NVIDIA Developer Events: An NVIDIA developer event.
+  Product Management Meetups: A meetup for product managers.
+  Developer Meetups: A meetup or user group for software developers and programmers.
+  Open-Source Community Events: An open source community event.
+  Web3 Community Meetups: A web3, blockchain or crypto community meetup.
+  FinTech Meetups: A fintech and finance industry meetup.
+  TEDx Events: A TEDx event with inspiring talks.
+  Fireside Chats: A fireside chat with an industry leader.
+  Panel Discussions: A panel discussion with industry experts.
+  Founder Talks: A founder talks about building their company.
+  Guest Lectures: A guest lecture at a university.
+  Industry Expert Sessions: A talk or session by an industry expert.
+  Workshops: A hands-on professional or technical workshop.
+  Technical Bootcamps: A technical bootcamp to learn programming, data or cloud.
+  AI Learning Sessions: A session or workshop to learn how to use AI tools.
+  Design & UI/UX Workshops: A design and UI/UX workshop.
+  Entrepreneurship Workshops: A workshop on starting and growing a business.
+  College E-Summits: An entrepreneurship summit at a college.
+  University Tech Fests: A college technical festival.
+  Cultural Fests: A college cultural festival.
+  Alumni Meetups: An alumni meetup of a college or company.
+  Student Community Meetups: A student community meetup.
+  Women in Tech Events: An event for women in tech and women professionals.
+  Startup Community Gatherings: A gathering of the local startup and tech community.
+  Career & Networking Fairs: A career fair or professional networking event.
+  Corporate Innovation Events: A corporate innovation event or business leadership summit.
+  Research Conferences: An academic research conference.
+  Robotics & Innovation Expos: A robotics and innovation expo.
+  Science & Technology Exhibitions: A science, technology or industry trade exhibition.
+  Gaming & Esports Events: A gaming and esports industry event.
+  Creator & Content Creator Meetups: A meetup for content creators.
+  Marketing & Growth Meetups: A meetup for marketing, sales and growth professionals.
+  Design Community Meetups: A meetup for designers.
+  Sustainability & Climate-Tech Events: A sustainability and climate tech event.
+  Social Impact Summits: A social impact and nonprofit summit.
+  Online Webinars: An online webinar for professionals.
+  Virtual Conferences: A virtual conference held online.
+  Industry Roundtables: An industry roundtable for executives.
+not_wanted:
+  - A hackathon where teams build projects for prizes.
+  - A case competition, contest, quiz or olympiad.
+  - A live music concert by a band or singer.
+  - A DJ night, club night or party.
+  - A New Year's Eve or Christmas celebration.
+  - A stand-up comedy show.
+  - A theatre play, dance performance or film screening.
+  - A marathon, run or sports match.
+  - A hike, walk or outdoor trip.
+  - Yoga, meditation, healing and wellness.
+  - Food, wine, brunch and dining.
+  - An art, craft, pottery or painting class.
+  - An art exhibition, museum or gallery show.
+  - A religious or spiritual gathering.
+  - A social meetup to make friends, for singles or hobbies.
+  - Board games, book club or language exchange.
+  - Children's and family entertainment.
+  - A sightseeing tour or attraction ticket.
+  - A shopping market, wedding or fashion event.
+  - A school class, exam coaching or course admission.

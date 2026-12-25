@@ -1,0 +1,26 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+output/
+.pytest_cache/
+
+# Local database and everything made from it: never in git or in an image
+data/pg/
+data/pg.log
+data/*.dump
+data/hackathons_*.csv
+
+# Session ids left by other tools
+.monetzly/
+archive/monetzly-session/
+
+# The sentence model is fetched when first needed (src/brabble/engine/kinds.py)
+models/
+.venv313/
+
+# Collected sheets hold strangers' contact details; old trials are kept on this machine only
+data/*.csv
+archive/
+*.egg-info/

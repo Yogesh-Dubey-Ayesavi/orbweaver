@@ -1,0 +1,27 @@
+# A third category from a custom JSON Schema and a saved announcement: no Schema.org, no network.
+name: grants
+version: 1
+schema:
+  json_schema: schemas/grant.schema.json
+inputs:
+  - examples/grant-announcement.txt
+fields:
+  funder:
+    aliases: [funder, funded by, offered by]
+  amount:
+    aliases: [award, grant size, funding]
+    parser: money
+  deadline:
+    aliases: [deadline, applications close, apply by]
+    parser: date
+  apply_url:
+    aliases: [apply at, application link, apply]
+    parser: url
+  summary:
+    aliases: [about, summary]
+deduplication:
+  strong_keys: [[apply_url]]
+  compare: {title: 3, funder: 1, deadline: 2}
+  min_fields: 2
+schedule: {discover_every: 24h, refresh_every: 24h}
+expiration: {field: deadline}

@@ -1,0 +1,289 @@
+# Events: startup, tech, professional, student and community gatherings. The kinds wanted are described in kinds/event_types.yaml.
+# A crawler of its own: nothing here is inherited from hackathons.yaml, and nothing there is changed by this file.
+# Hackathons, case competitions, quizzes and contests are not events (see hackathons.yaml and competitions.yaml).
+name: public_events
+version: 3
+schema:
+  vocabulary: https://schema.org/Event
+  select: [name, url, description, startDate, endDate, location, organizer, eventAttendanceMode]
+  # The rest of schema.org Event, as far as sites publish it. Read only from schema.org markup, never guessed from words.
+  stated: [additionalType, eventStatus, previousStartDate, doorTime, duration, image, offers, isAccessibleForFree, performer, sponsor,
+           audience, typicalAgeRange, inLanguage, keywords, maximumAttendeeCapacity, remainingAttendeeCapacity, aggregateRating,
+           superEvent, subEvent]
+  extensions:
+    event_type: {type: string}      # which kind in kinds/event_types.yaml; worked out by the engine, never read from a page
+    participation_mode: {type: string, enum: [remote, in_person, hybrid]}
+    edition: {type: string}
+    registration_url: {type: string, format: uri}
+    registration_deadline: {type: string, format: date-time}
+    deadline_kind: {type: string, enum: [registration, submission]}
+    date_status: {type: string, enum: [not_announced, not_stated]}
+    deadline_status: {type: string, enum: [not_announced]}
+    entry_fee: {type: string}
+    eligibility: {type: string}
+    themes: {type: array, items: {type: string}}
+  required: [name, url, startDate]
+sources:
+  - {url: "https://allevents.in/bangalore/startup", priority: 1, include: []}   # india
+  - {url: "https://allevents.in/bangalore/technology", priority: 2, include: []}   # india
+  - {url: "https://allevents.in/bangalore/business", priority: 3, include: []}   # india
+  - {url: "https://allevents.in/bangalore/conferences", priority: 4, include: []}   # india
+  - {url: "https://allevents.in/bangalore/workshops", priority: 5, include: []}   # india
+  - {url: "https://allevents.in/bangalore/meetups", priority: 6, include: []}   # india
+  - {url: "https://allevents.in/mumbai/startup", priority: 7, include: []}   # india
+  - {url: "https://allevents.in/mumbai/technology", priority: 8, include: []}   # india
+  - {url: "https://allevents.in/mumbai/business", priority: 9, include: []}   # india
+  - {url: "https://allevents.in/mumbai/conferences", priority: 10, include: []}   # india
+  - {url: "https://allevents.in/mumbai/workshops", priority: 11, include: []}   # india
+  - {url: "https://allevents.in/mumbai/meetups", priority: 12, include: []}   # india
+  - {url: "https://allevents.in/new-delhi/startup", priority: 13, include: []}   # india
+  - {url: "https://allevents.in/new-delhi/technology", priority: 14, include: []}   # india
+  - {url: "https://allevents.in/new-delhi/business", priority: 15, include: []}   # india
+  - {url: "https://allevents.in/new-delhi/conferences", priority: 16, include: []}   # india
+  - {url: "https://allevents.in/new-delhi/workshops", priority: 17, include: []}   # india
+  - {url: "https://allevents.in/new-delhi/meetups", priority: 18, include: []}   # india
+  - {url: "https://allevents.in/hyderabad/startup", priority: 19, include: []}   # india
+  - {url: "https://allevents.in/hyderabad/technology", priority: 20, include: []}   # india
+  - {url: "https://allevents.in/hyderabad/business", priority: 21, include: []}   # india
+  - {url: "https://allevents.in/hyderabad/conferences", priority: 22, include: []}   # india
+  - {url: "https://allevents.in/hyderabad/workshops", priority: 23, include: []}   # india
+  - {url: "https://allevents.in/hyderabad/meetups", priority: 24, include: []}   # india
+  - {url: "https://allevents.in/pune/startup", priority: 25, include: []}   # india
+  - {url: "https://allevents.in/pune/technology", priority: 26, include: []}   # india
+  - {url: "https://allevents.in/pune/business", priority: 27, include: []}   # india
+  - {url: "https://allevents.in/pune/conferences", priority: 28, include: []}   # india
+  - {url: "https://allevents.in/chennai/startup", priority: 29, include: []}   # india
+  - {url: "https://allevents.in/chennai/technology", priority: 30, include: []}   # india
+  - {url: "https://allevents.in/chennai/business", priority: 31, include: []}   # india
+  - {url: "https://allevents.in/chennai/conferences", priority: 32, include: []}   # india
+  - {url: "https://allevents.in/kolkata/startup", priority: 33, include: []}   # india
+  - {url: "https://allevents.in/kolkata/technology", priority: 34, include: []}   # india
+  - {url: "https://allevents.in/kolkata/business", priority: 35, include: []}   # india
+  - {url: "https://allevents.in/kolkata/conferences", priority: 36, include: []}   # india
+  - {url: "https://allevents.in/ahmedabad/startup", priority: 37, include: []}   # india
+  - {url: "https://allevents.in/ahmedabad/technology", priority: 38, include: []}   # india
+  - {url: "https://allevents.in/ahmedabad/business", priority: 39, include: []}   # india
+  - {url: "https://allevents.in/ahmedabad/conferences", priority: 40, include: []}   # india
+  - {url: "https://www.eventbrite.com/d/india--bengaluru/startup--events/", priority: 41, include: []}   # india
+  - {url: "https://www.eventbrite.com/d/india--bengaluru/networking/", priority: 42, include: []}   # india
+  - {url: "https://www.eventbrite.com/d/india--mumbai/startup--events/", priority: 43, include: []}   # india
+  - {url: "https://www.eventbrite.com/d/india--mumbai/networking/", priority: 44, include: []}   # india
+  - {url: "https://www.eventbrite.com/d/india--new-delhi/startup--events/", priority: 45, include: []}   # india
+  - {url: "https://www.eventbrite.com/d/india--new-delhi/networking/", priority: 46, include: []}   # india
+  - {url: "https://www.eventbrite.com/d/india--hyderabad/startup--events/", priority: 47, include: []}   # india
+  - {url: "https://www.eventbrite.com/d/india--hyderabad/networking/", priority: 48, include: []}   # india
+  - {url: "https://www.eventbrite.com/d/india/science-and-tech--events/", priority: 49, include: []}   # india
+  - {url: "https://www.eventbrite.com/d/india/business--events/", priority: 50, include: []}   # india
+  - {url: "https://www.meetup.com/find/?keywords=startup&location=in--Bangalore&source=EVENTS", priority: 51, include: []}   # india
+  - {url: "https://www.meetup.com/find/?keywords=tech&location=in--Bangalore&source=EVENTS", priority: 52, include: []}   # india
+  - {url: "https://www.meetup.com/find/?keywords=startup&location=in--Mumbai&source=EVENTS", priority: 53, include: []}   # india
+  - {url: "https://www.meetup.com/find/?keywords=tech&location=in--Mumbai&source=EVENTS", priority: 54, include: []}   # india
+  - {url: "https://www.meetup.com/find/?keywords=startup&location=in--Delhi&source=EVENTS", priority: 55, include: []}   # india
+  - {url: "https://www.meetup.com/find/?keywords=tech&location=in--Delhi&source=EVENTS", priority: 56, include: []}   # india
+  - {url: "https://www.meetup.com/find/?keywords=startup&location=in--Hyderabad&source=EVENTS", priority: 57, include: []}   # india
+  - {url: "https://www.meetup.com/find/?keywords=tech&location=in--Hyderabad&source=EVENTS", priority: 58, include: []}   # india
+  - {url: "https://www.meetup.com/find/?keywords=startup&location=in--Pune&source=EVENTS", priority: 59, include: []}   # india
+  - {url: "https://www.meetup.com/find/?keywords=tech&location=in--Pune&source=EVENTS", priority: 60, include: []}   # india
+  - {url: "https://www.meetup.com/find/?keywords=startup&location=in--Chennai&source=EVENTS", priority: 61, include: []}   # india
+  - {url: "https://www.meetup.com/find/?keywords=tech&location=in--Chennai&source=EVENTS", priority: 62, include: []}   # india
+  - {url: "https://luma.com/bengaluru", priority: 63, include: []}   # india
+  - {url: "https://luma.com/mumbai", priority: 64, include: []}   # india
+  - {url: "https://luma.com/new-delhi", priority: 65, include: []}   # india
+  - {url: "https://konfhub.com/events", priority: 66, include: []}   # india
+  - {url: "https://hasgeek.com/", priority: 67, include: []}   # india
+  - {url: "https://echai.ventures/events", priority: 68, include: []}   # india
+  - {url: "https://headstart.in/events", priority: 69, include: []}   # india
+  - {url: "https://www.nsrcel.org/events/", priority: 70, include: []}   # india
+  - {url: "https://nasscom.in/events", priority: 71, include: []}   # india
+  - {url: "https://inc42.com/events/", priority: 72, include: []}   # india
+  - {url: "https://fossunited.org/events", priority: 73, include: []}   # india
+  - {url: "https://www.eventnews.in/", priority: 74, include: []}   # india
+  - {url: "https://bangaloreinternationalcentre.org/events/", priority: 75, include: []}   # india
+  - {url: "https://unstop.com/conferences", priority: 76, include: []}   # india
+  - {url: "https://unstop.com/workshops", priority: 77, include: []}   # india
+  - {url: "https://unstop.com/events", priority: 78, include: []}   # india
+  - {url: "https://allcollegeevent.com/", priority: 79, include: []}   # india
+  - {url: "https://www.conferencealerts.in/", priority: 80, include: []}   # india
+  - {url: "https://www.commudle.com/events", priority: 81, include: []}   # india
+  - {url: "https://www.knowafest.com/explore/upcomingfests", priority: 82, include: []}   # india
+  - {url: "https://www.knowafest.com/explore/category/Workshops", priority: 83, include: []}   # india
+  - {url: "https://www.knowafest.com/explore/category/Conferences", priority: 84, include: []}   # india
+  - {url: "https://luma.com/ai", priority: 85, include: []}   # global
+  - {url: "https://luma.com/tech", priority: 86, include: []}   # global
+  - {url: "https://luma.com/climate", priority: 87, include: []}   # global
+  - {url: "https://luma.com/crypto", priority: 88, include: []}   # global
+  - {url: "https://luma.com/sf", priority: 89, include: []}   # global
+  - {url: "https://luma.com/nyc", priority: 90, include: []}   # global
+  - {url: "https://luma.com/london", priority: 91, include: []}   # global
+  - {url: "https://luma.com/singapore", priority: 92, include: []}   # global
+  - {url: "https://gdg.community.dev/events/", priority: 93, include: []}   # global
+  - {url: "https://developers.google.com/events", priority: 94, include: []}   # global
+  - {url: "https://developer.microsoft.com/en-us/reactor/", priority: 95, include: []}   # global
+  - {url: "https://aws.amazon.com/events/explore-aws-events/", priority: 96, include: []}   # global
+  - {url: "https://www.nvidia.com/en-us/events/", priority: 97, include: []}   # global
+  - {url: "https://www.ted.com/tedx/events", priority: 98, include: []}   # global
+  - {url: "https://dev.events/", priority: 99, include: []}   # global
+  - {url: "https://dev.events/meetups", priority: 100, include: []}   # global
+  - {url: "https://confs.tech/", priority: 101, include: []}   # global
+  - {url: "https://cerebralvalley.ai/events", priority: 102, include: []}   # global
+  - {url: "https://aitinkerers.org/p/events", priority: 103, include: []}   # global
+  - {url: "https://aiml.events/events", priority: 104, include: []}   # global
+  - {url: "https://home.mlops.community/public/events", priority: 105, include: []}   # global
+  - {url: "https://community.cncf.io/events/", priority: 106, include: []}   # global
+  - {url: "https://www.cncf.io/events/", priority: 107, include: []}   # global
+  - {url: "https://events.linuxfoundation.org/", priority: 108, include: []}   # global
+  - {url: "https://www.python.org/events/", priority: 109, include: []}   # global
+  - {url: "https://foss.events/", priority: 110, include: []}   # global
+  - {url: "https://trailblazercommunitygroups.com/events/", priority: 111, include: []}   # global
+  - {url: "https://usergroups.snowflake.com/events/", priority: 112, include: []}   # global
+  - {url: "https://usergroups.databricks.com/events/", priority: 113, include: []}   # global
+  - {url: "https://ace.atlassian.com/events/", priority: 114, include: []}   # global
+  - {url: "https://www.docker.com/events/", priority: 115, include: []}   # global
+  - {url: "https://www.elastic.co/events", priority: 116, include: []}   # global
+  - {url: "https://productschool.com/events", priority: 117, include: []}   # global
+  - {url: "https://www.mindtheproduct.com/producttank/", priority: 118, include: []}   # global
+  - {url: "https://friends.figma.com/events/", priority: 119, include: []}   # global
+  - {url: "https://www.ixda.org/events", priority: 120, include: []}   # global
+  - {url: "https://www.startupgrind.com/events/", priority: 121, include: []}   # global
+  - {url: "https://venturecafeglobal.org/events/", priority: 122, include: []}   # global
+  - {url: "https://tie.org/events/", priority: 123, include: []}   # global
+  - {url: "https://www.startup-calendar.com/", priority: 124, include: []}   # global
+  - {url: "https://supermomos.com/", priority: 125, include: []}   # global
+  - {url: "https://www.techcrunch.com/events/", priority: 126, include: []}   # global
+  - {url: "https://ethereum.org/community/events/", priority: 127, include: []}   # global
+  - {url: "https://cryptonomads.org/", priority: 128, include: []}   # global
+  - {url: "https://cryptoevents.global/", priority: 129, include: []}   # global
+  - {url: "https://fintechweekly.com/fintech-conferences", priority: 130, include: []}   # global
+  - {url: "https://www.fintechfutures.com/events", priority: 131, include: []}   # global
+  - {url: "https://www.womentech.net/events", priority: 132, include: []}   # global
+  - {url: "https://www.womenintech.co.uk/events", priority: 133, include: []}   # global
+  - {url: "https://www.greenbiz.com/events", priority: 134, include: []}   # global
+  - {url: "https://www.growthhackers.com/events", priority: 135, include: []}   # global
+  - {url: "https://www.gameconfguide.com/", priority: 136, include: []}   # global
+  - {url: "https://infosec-conferences.com/", priority: 137, include: []}   # global
+  - {url: "https://conferenceindex.org/conferences/artificial-intelligence", priority: 138, include: []}   # global
+  - {url: "https://conferenceindex.org/conferences/engineering", priority: 139, include: []}   # global
+  - {url: "https://www.techmeme.com/events", priority: 140, include: []}   # global
+  - {url: "https://www.garysguide.com/events", priority: 141, include: []}   # global
+  - {url: "https://sessionize.com/events", priority: 142, include: []}   # global
+  - {url: "https://www.eventbrite.com/d/online/ai/", priority: 143, include: []}   # global
+  - {url: "https://www.eventbrite.com/d/online/startup/", priority: 144, include: []}   # global
+  - {url: "https://www.eventbrite.com/d/online/networking/", priority: 145, include: []}   # global
+  - {url: "https://www.eventbrite.com/d/singapore/startup--events/", priority: 146, include: []}   # global
+  - {url: "https://www.eventbrite.co.uk/d/united-kingdom--london/startup--events/", priority: 147, include: []}   # global
+  - {url: "https://www.meetup.com/find/?keywords=startup&location=gb--17--London&source=EVENTS", priority: 148, include: []}   # global
+  - {url: "https://www.meetup.com/find/?keywords=startup&location=us--ny--New%20York&source=EVENTS", priority: 149, include: []}   # global
+  - {url: "https://allevents.in/dubai/startup", priority: 150, include: []}   # global
+  - {url: "https://allevents.in/singapore/startup", priority: 151, include: []}   # global
+  - {url: "https://allevents.in/london/startup", priority: 152, include: []}   # global
+crawl:
+  at_once: {eventbrite.com: 3, eventbrite.co.uk: 3, meetup.com: 2, luma.com: 3, lu.ma: 3, allevents.in: 3, dev.events: 4, konfhub.com: 2, unstop.com: 4}
+  reread_after: 7d
+  # Nothing is done twice. Finished work is saved as it is made, and a stopped run goes on where it was.
+  retries: 1                      # a dropped line is asked once more; nothing else is
+  give_up_after: 5                # a site that fails this many times running is left alone until the next run
+  site_minutes: 12                # one slow site cannot hold up the rest: what is left of it comes first next time
+  repair: later                   # a changed site is noted, not relearned in a browser in the middle of a run
+discovery:
+  include: []                     # the kinds decide, not one word
+  exclude: [cancelled, canceled]
+  hints: [event, events, meetup, meetups, workshop, conference, summit, startup, founders, tech, ai, developer, networking, webinar, community, fest, demo day]
+  doubts: []
+# Which events belong: kinds/event_types.yaml describes them in plain English, and a small offline model compares by meaning.
+kinds: {field: event_type, types: kinds/event_types.yaml, examples: kinds/event_examples.jsonl}
+fields:
+  # `keys` are names a field goes by inside a site's own data; `not_keys` are words that rule a match out.
+  # The learner (discover learn) matches them against any site, so no site needs its own mapping.
+  name:
+    keys: [title, event title, event name]
+    not_keys: [organisation, organization, organizer, sponsor, user, author, category, theme, tag, chapter]
+  description:
+    keys: [description, details, about, overview, tagline, short description, summary, desc, intro]
+    not_keys: [sponsor, organization, organisation, prize, seo, meta, chapter, community]
+    say: {as: prose}
+  # Structured data (JSON-LD, Microdata, RDFa, embedded JSON) maps automatically by property name.
+  # Rules below fill what it leaves empty. Aliases are labels in the text and also JSON keys.
+  startDate:
+    aliases: [start date, starts, event dates, event date, starts on, begins on, starts_at]
+    keys: [start, start at, start date, start time, starts, begin at, event start, submission period date, date range, date, dates, start timestamp, start utc, opened at, open at]
+    not_keys: [reg, regn, registration, register, created, updated, approved, published, publish, winner, result, post]
+    parser: date_start
+    later: {status: date_status, words: [date, schedule, timeline], not_words: [registration, register, application, deadline, submission, result, winner, round, interview, shortlist, prize, exam, payment]}
+  endDate:
+    aliases: [end date, ends, event dates, ends on, ends_at]
+    keys: [end, end at, end date, end time, ends, finish at, event end, end timestamp, end utc, expired at, expire at, closed at, close at]
+    not_keys: [reg, regn, registration, register, created, updated, winner, result]
+    parser: date_end
+  organizer:
+    aliases: [organizer, organiser, organizers, organisers, organizing body, organized by, organised by, hosted by, presented by, conducted by]
+    keys: [organizer, organiser, organization, organisation, organization name, host, hosted by, company, club, college, community]
+    not_keys: [id, logo, url, slug, email, tier, judge, sponsor, mentor, speaker]
+    say: {as: doer, words: [organized, organised, hosted, conducted, presented]}
+  location:
+    aliases: [venue, location]
+    keys: [location, displayed location, venue, city, address, venue address city, place]
+    not_keys: [lat, lng, id, title, type, created, updated, icon]
+  url:
+    keys: [url, link, href, permalink, seo url, public url, event url, detail url, page url, website, website url]
+    not_keys: [image, logo, cover, thumbnail, banner, avatar, gallery, submission, start, subscribe, background, short, twitter, facebook, linkedin, organisation, organization, icon]
+  participation_mode:
+    from: [eventAttendanceMode]
+    template: "online={is_online}"
+    keys: [mode, event mode, format type, format, attendance mode, region, displayed location, location type, event type, is online, virtual, hybrid, online]
+    map:
+      "online=True": remote
+      "online=False": in_person
+      "^(online|virtual|remote|digital)$": remote
+      "^(offline|physical|onsite|venue)$": in_person
+      "hybrid|MixedEventAttendanceMode": hybrid
+      "in[- ]person|on[- ]?site|on[- ]campus|OfflineEventAttendanceMode": in_person
+      "(fully )?(virtual|remote)\\b|online (event|only)|OnlineEventAttendanceMode": remote
+  edition:
+    from: [name]
+    regex: "\\b(20\\d\\d)\\b"
+  registration_url:
+    keys: [registration url, register url, apply url, application url, external apply url, signup url, regn url, registration link, apply link]
+    # an organiser's profile, a picture or a map is not where one signs up
+    not_keys: [image, img, logo, banner, organizer, organiser, organisation, organization, host, hosting, location, venue, license, calendar]
+    selectors: ["a.register", "a.apply", "a[rel~=register]"]
+    attribute: href
+    parser: url
+  registration_deadline:
+    aliases: [register by, registration ends, registrations close, registration close, registrations end, application deadline, applications due, deadline to register, last date to register, last date for registration, registration closes, registration deadline, last date to apply, applications close, apply by]
+    keys: [registration deadline, registration end, registration end date, registration end at, reg end at, reg end, end regn dt, regn end, signup deadline, entries close at, application deadline, deadline, apply by, last date]
+    not_keys: [show, start, submission, winner, text, stage]
+    must_say: [reg, resgit, signup, appl, entr, enrol, deadline]     # 'endDate' alone is when the event ends, not when entries close
+    parser: datetime
+    later: {status: deadline_status, words: [registration, application, deadline, signup], opens: true, not_words: [result, winner, submission, project, fee, link, payment, confirmation, number, abstract, paper]}
+  entry_fee:
+    from: [offers]                # the cheapest ticket
+    aliases: [entry fee, registration fee, participation fee, ticket price]
+    keys: [entry fee, registration fee, participation fee, fee, ticket price, price]
+    not_keys: [prize, id]
+    parser: money
+  eligibility:
+    aliases: [eligibility, who can participate]
+    plural: true
+    keys: [eligibility, eligible, who can apply, open to, filter name, eligibility criteria, audience]
+    not_keys: [invite, url, icon, file, show, id]
+  themes:
+    keys: [theme, themes, theme name, track, tracks, track name, tag, tags, category, categories, topic, required skill, technology, domain]
+    not_keys: [id, colour, color, url, icon, banner, image]
+deduplication:
+  strong_keys: [[registration_url], [url]]
+  compare: [name, organizer, startDate, location]
+  conflicts: [edition]
+  thresholds: {merge: 0.88, review: 0.70}
+  min_fields: 2
+  each_time: true                 # another night or another week is another event
+schedule: {discover_every: 6h, refresh_every: 12h, harvest_every: 24h}
+expiration: {field: endDate}
+admission:
+  strict: false                   # `kinds` decides what belongs
+  # one goes to a meetup by turning up: no closing date is asked for, but what, where, when and a page to open are
+  must_have: [name, url, startDate]
+  one_of: [[location, participation_mode]]
+  important: [description, organizer, registration_url, entry_fee, themes, endDate]
+  min_important: 1
+  block: [cancelled, canceled, postponed, sold out, sample listing, tbd, classic login]
+  max_ahead: 700d                 # conferences are announced more than a year ahead

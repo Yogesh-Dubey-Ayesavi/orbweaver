@@ -1,0 +1,402 @@
+{
+  "_about": "Hand-labeled record pairs used to check the dedup thresholds. 'same' is the ground truth. 'expect' is what the shipped profile thresholds should decide: merge, review or none. A false merge (expect none/review but merged) is the failure that matters.",
+  "hackathons": [
+    {
+      "why": "identical after punctuation and case",
+      "same": true,
+      "expect": "merge",
+      "a": {
+        "name": "Neon Valley Hackathon 2026",
+        "organizer": "Neon Labs",
+        "startDate": "2026-04-10",
+        "location": "Bengaluru"
+      },
+      "b": {
+        "name": "neon valley hackathon 2026!",
+        "organizer": "Neon Labs",
+        "startDate": "2026-04-10",
+        "location": "Bengaluru"
+      }
+    },
+    {
+      "why": "legal suffix on organizer, one day apart",
+      "same": true,
+      "expect": "merge",
+      "a": {
+        "name": "Neon Valley Hackathon 2026",
+        "organizer": {
+          "@type": "Organization",
+          "name": "Neon Labs"
+        },
+        "startDate": "2026-04-10T03:30:00+00:00"
+      },
+      "b": {
+        "name": "Neon Valley Hackathon 2026",
+        "organizer": "Neon Labs Inc",
+        "startDate": "2026-04-11"
+      }
+    },
+    {
+      "why": "name spaced differently: 0.87, just under the merge line, so a human confirms",
+      "same": true,
+      "expect": "review",
+      "a": {
+        "name": "HackTheNorth 2026",
+        "organizer": "University of Waterloo",
+        "startDate": "2026-09-18"
+      },
+      "b": {
+        "name": "Hack the North 2026",
+        "organizer": "University of Waterloo",
+        "startDate": "2026-09-18"
+      }
+    },
+    {
+      "why": "abbreviation of the organizer: same name, day and city settle it",
+      "same": true,
+      "expect": "merge",
+      "a": {
+        "name": "HackMIT 2026",
+        "organizer": "MIT",
+        "startDate": "2026-09-19",
+        "location": "Cambridge, MA"
+      },
+      "b": {
+        "name": "HackMIT 2026",
+        "organizer": "Massachusetts Institute of Technology",
+        "startDate": "2026-09-19",
+        "location": "Cambridge"
+      }
+    },
+    {
+      "why": "no dates on one side: only two fields to compare",
+      "same": true,
+      "expect": "review",
+      "a": {
+        "name": "Neon Valley Hackathon",
+        "organizer": "Neon Labs"
+      },
+      "b": {
+        "name": "Neon Valley Hackathon",
+        "organizer": "Neon Labs",
+        "startDate": "2026-04-10"
+      }
+    },
+    {
+      "why": "cross-site listing with only a name and a start date (found live: MLH and Devfolio)",
+      "same": true,
+      "expect": "merge",
+      "a": {
+        "name": "Techacks 5.0",
+        "startDate": "2027-02-07T04:30:00+00:00",
+        "location": "Delhi, India"
+      },
+      "b": {
+        "name": "Techacks 5.0",
+        "startDate": "2027-02-07T04:30:00+00:00"
+      }
+    },
+    {
+      "why": "generic name and organizer with no date on either side",
+      "same": false,
+      "expect": "review",
+      "a": {
+        "name": "Annual Hackathon",
+        "organizer": "Makers Guild"
+      },
+      "b": {
+        "name": "Annual Hackathon",
+        "organizer": "Makers Guild"
+      }
+    },
+    {
+      "why": "same event two years running",
+      "same": false,
+      "expect": "none",
+      "a": {
+        "name": "Neon Valley Hackathon 2026",
+        "organizer": "Neon Labs",
+        "startDate": "2026-04-10",
+        "location": "Bengaluru",
+        "edition": "2026"
+      },
+      "b": {
+        "name": "Neon Valley Hackathon 2025",
+        "organizer": "Neon Labs",
+        "startDate": "2025-04-11",
+        "location": "Bengaluru",
+        "edition": "2025"
+      }
+    },
+    {
+      "why": "same organizer and dates, different event",
+      "same": false,
+      "expect": "none",
+      "a": {
+        "name": "Alpha Hack",
+        "organizer": "Neon Labs",
+        "startDate": "2026-04-10"
+      },
+      "b": {
+        "name": "Beta Buildathon",
+        "organizer": "Neon Labs",
+        "startDate": "2026-04-10"
+      }
+    },
+    {
+      "why": "same generic name, months apart",
+      "same": false,
+      "expect": "none",
+      "a": {
+        "name": "Global Hackathon",
+        "organizer": "Org A",
+        "startDate": "2026-03-01"
+      },
+      "b": {
+        "name": "Global Hackathon",
+        "organizer": "Org A",
+        "startDate": "2026-09-01"
+      }
+    },
+    {
+      "why": "numbered editions conflict",
+      "same": false,
+      "expect": "none",
+      "a": {
+        "name": "Hack Night 1",
+        "organizer": "Makers",
+        "startDate": "2026-05-01",
+        "edition": "1"
+      },
+      "b": {
+        "name": "Hack Night 2",
+        "organizer": "Makers",
+        "startDate": "2026-05-01",
+        "edition": "2"
+      }
+    },
+    {
+      "why": "same name and date, different organizer and place: borderline, a human decides",
+      "same": false,
+      "expect": "review",
+      "a": {
+        "name": "Spring Hackathon 2026",
+        "organizer": "University A",
+        "startDate": "2026-04-04",
+        "location": "Austin"
+      },
+      "b": {
+        "name": "Spring Hackathon 2026",
+        "organizer": "College B",
+        "startDate": "2026-04-04",
+        "location": "Boston"
+      }
+    }
+  ],
+  "jobs": [
+    {
+      "why": "same posting, gender suffix in the title: 0.84 title similarity, so a human confirms",
+      "same": true,
+      "expect": "review",
+      "a": {
+        "title": "Backend Engineer",
+        "hiringOrganization": {
+          "@type": "Organization",
+          "name": "Acme Corp"
+        },
+        "jobLocation": "Berlin",
+        "datePosted": "2026-02-10"
+      },
+      "b": {
+        "title": "Backend Engineer (m/f/d)",
+        "hiringOrganization": "Acme Corporation",
+        "jobLocation": "Berlin",
+        "datePosted": "2026-02-12"
+      }
+    },
+    {
+      "why": "identical titles but different requisition ids",
+      "same": false,
+      "expect": "none",
+      "a": {
+        "title": "Backend Engineer",
+        "hiringOrganization": "Acme Corp",
+        "jobLocation": "Berlin",
+        "identifier": {
+          "@type": "PropertyValue",
+          "value": "REQ-101"
+        }
+      },
+      "b": {
+        "title": "Backend Engineer",
+        "hiringOrganization": "Acme Corp",
+        "jobLocation": "Berlin",
+        "identifier": {
+          "@type": "PropertyValue",
+          "value": "REQ-102"
+        }
+      }
+    },
+    {
+      "why": "same title and city, different employers",
+      "same": false,
+      "expect": "none",
+      "a": {
+        "title": "Backend Engineer",
+        "hiringOrganization": "Acme Corp",
+        "jobLocation": "Berlin",
+        "datePosted": "2026-02-10"
+      },
+      "b": {
+        "title": "Backend Engineer",
+        "hiringOrganization": "Globex Inc",
+        "jobLocation": "Berlin",
+        "datePosted": "2026-02-10"
+      }
+    },
+    {
+      "why": "same employer and title, other city: a human decides",
+      "same": false,
+      "expect": "review",
+      "a": {
+        "title": "Backend Engineer",
+        "hiringOrganization": "Acme Corp",
+        "jobLocation": "Berlin",
+        "datePosted": "2026-02-10"
+      },
+      "b": {
+        "title": "Backend Engineer",
+        "hiringOrganization": "Acme Corp",
+        "jobLocation": "Austin",
+        "datePosted": "2026-02-10"
+      }
+    },
+    {
+      "why": "different roles at one employer",
+      "same": false,
+      "expect": "none",
+      "a": {
+        "title": "Backend Engineer",
+        "hiringOrganization": "Acme Corp",
+        "jobLocation": "Berlin"
+      },
+      "b": {
+        "title": "Frontend Designer",
+        "hiringOrganization": "Acme Corp",
+        "jobLocation": "Berlin"
+      }
+    },
+    {
+      "why": "real Lever postings: same employer and city, titles differ by a team name (different jobs, but close enough that a human confirms)",
+      "same": false,
+      "expect": "review",
+      "a": {
+        "title": "Forward Deployed Software Engineer - Intel",
+        "hiringOrganization": {
+          "@type": "Organization",
+          "name": "Palantir Technologies"
+        },
+        "jobLocation": "Washington, D.C.",
+        "datePosted": "2021-10-18"
+      },
+      "b": {
+        "title": "Forward Deployed Software Engineer - Tactical Edge",
+        "hiringOrganization": {
+          "@type": "Organization",
+          "name": "Palantir Technologies"
+        },
+        "jobLocation": "Washington, D.C.",
+        "datePosted": "2021-10-18"
+      }
+    },
+    {
+      "why": "real Lever postings: titles differ by one country word, same city and day: never an automatic merge",
+      "same": false,
+      "expect": "review",
+      "a": {
+        "title": "Forward Deployed Software Engineer - Japan Forward Deployed",
+        "hiringOrganization": {
+          "@type": "Organization",
+          "name": "Palantir Technologies"
+        },
+        "jobLocation": "Washington, D.C.",
+        "datePosted": "2024-10-03"
+      },
+      "b": {
+        "title": "Forward Deployed Software Engineer - Korea Forward Deployed",
+        "hiringOrganization": {
+          "@type": "Organization",
+          "name": "Palantir Technologies"
+        },
+        "jobLocation": "Washington, D.C.",
+        "datePosted": "2024-10-03"
+      }
+    },
+    {
+      "why": "real Lever postings: similar titles, posted two years apart",
+      "same": false,
+      "expect": "none",
+      "a": {
+        "title": "Forward Deployed Software Engineer - Germany Forward Deployed",
+        "hiringOrganization": {
+          "@type": "Organization",
+          "name": "Palantir Technologies"
+        },
+        "jobLocation": "Washington, D.C.",
+        "datePosted": "2026-10-28"
+      },
+      "b": {
+        "title": "Forward Deployed Software Engineer - Japan Forward Deployed",
+        "hiringOrganization": {
+          "@type": "Organization",
+          "name": "Palantir Technologies"
+        },
+        "jobLocation": "Washington, D.C.",
+        "datePosted": "2024-10-03"
+      }
+    },
+    {
+      "why": "real Lever postings: identical title, two Australian cities",
+      "same": false,
+      "expect": "review",
+      "a": {
+        "title": "Forward Deployed Software Engineer - AUS Government",
+        "hiringOrganization": {
+          "@type": "Organization",
+          "name": "Palantir Technologies"
+        },
+        "jobLocation": "Canberra, Australia",
+        "datePosted": "2024-09-04"
+      },
+      "b": {
+        "title": "Forward Deployed Software Engineer - AUS Government",
+        "hiringOrganization": {
+          "@type": "Organization",
+          "name": "Palantir Technologies"
+        },
+        "jobLocation": "Sydney, Australia",
+        "datePosted": "2024-09-05"
+      }
+    },
+    {
+      "why": "the same posting copied by an aggregator, title and place identical",
+      "same": true,
+      "expect": "merge",
+      "a": {
+        "title": "Forward Deployed Software Engineer - Spain",
+        "hiringOrganization": {
+          "@type": "Organization",
+          "name": "Palantir Technologies"
+        },
+        "jobLocation": "Madrid, Spain",
+        "datePosted": "2026-06-29"
+      },
+      "b": {
+        "title": "Forward Deployed Software Engineer - Spain",
+        "hiringOrganization": "Palantir Technologies Inc",
+        "jobLocation": "Madrid, Spain",
+        "datePosted": "2026-06-30"
+      }
+    }
+  ]
+}

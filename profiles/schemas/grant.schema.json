@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Grant",
+  "description": "A custom schema with no Schema.org type behind it.",
+  "type": "object",
+  "properties": {
+    "title": {"type": "string", "minLength": 3},
+    "funder": {"type": "string"},
+    "amount": {"type": "string", "pattern": "^[A-Z]{3} \\d+"},
+    "deadline": {"type": "string", "format": "date"},
+    "apply_url": {"type": "string", "format": "uri"},
+    "summary": {"type": "string"}
+  },
+  "required": ["title", "funder", "deadline"],
+  "additionalProperties": false
+}
