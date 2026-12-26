@@ -21,6 +21,7 @@ from collections import OrderedDict
 from contextlib import nullcontext
 from dataclasses import replace
 
+from . import proxy as ways
 from . import urls
 from .fetch import FetchResult, HttpFetcher
 from .render import Renderer, Visit
@@ -101,8 +102,9 @@ class Crawler:
     @classmethod
     def for_profile(cls, profile, browser=True, browsers=None):
         c = profile.crawl
-        http = HttpFetcher(c["min_delay"], c["timeout"], c["retries"], c["respect_robots"], at_once=c["at_once"])
-        pool = BrowserPool(browsers or default_browsers(), lambda: Renderer(http._polite.name), http.limiter.one) if browser else None
+        way = ways.of(profile).ready(browser, next((urls.host(s["url"]) for s in profile.sources), None))
+        http = HttpFetcher(c["min_delay"], c["timeout"], c["retries"], c["respect_robots"], at_once=c["at_once"], proxy=way)
+        pool = BrowserPool(browsers or default_browsers(), lambda: Renderer(http.name, proxy=way), http.limiter.one) if browser else None
         return cls(http, pool, give_up_after=c["give_up_after"])
 
     # ---- sites that do not answer ---------------------------------------------------------------

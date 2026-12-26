@@ -11,13 +11,11 @@ requires-python = ">=3.12"
 dependencies = [
     "curl_cffi>=0.17",
     "lxml>=5,<7",
-    "requests>=2.31,<3",
     "PyYAML>=6",
     "jsonschema>=4.20",
     "psycopg[binary]>=3.1",
     "dateparser>=1.2",
     "RapidFuzz>=3.6",
-    "extruct>=0.18",
     "playwright>=1.66,<2",           # opens script-drawn pages; also run `playwright install --with-deps chromium`
     "spacy>=3.8,<3.9",               # reads what a page says about its dates (engine/meaning.py)
     "numpy>=1.26",
@@ -26,13 +24,7 @@ dependencies = [
     "en_core_web_sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl",
 ]
 
-[project.optional-dependencies]
-listing = ["Scrapy==2.20.0", "extruct==0.18.0"]
-nlp = ["spacy==3.8.21"]
-all = ["brabble[listing,nlp]"]
-
 [project.scripts]
-brabble = "brabble.cli:main"
 discover = "brabble.engine.cli:main"
 orbweaver = "orbweaver.cli:main"
 

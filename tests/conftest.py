@@ -7,6 +7,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 os.environ.setdefault("AGENT_NAME", "TestBot")
+os.environ["ORBWEAVER_PROXY"] = "none"      # tests must not go through a developer's proxy
 
 
 @pytest.fixture(scope="session")

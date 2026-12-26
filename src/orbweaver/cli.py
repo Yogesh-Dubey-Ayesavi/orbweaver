@@ -3,6 +3,8 @@ import argparse
 import json
 import sys
 
+from brabble.engine import proxy as proxies
+
 from . import recipe as recipes
 from .core import Orbweaver
 
@@ -30,10 +32,13 @@ def main(argv=None):
     add("held", "what was read and kept off the list, and why")
     p = add("vote", "tell it what belongs and what does not")
     p.add_argument("--up", action="append", default=[], metavar="LINK"); p.add_argument("--down", action="append", default=[], metavar="LINK")
+    for name in ("preview", "run", "vote"):
+        proxies.options(sub.choices[name])
     a = ap.parse_args(argv)
 
     try:
-        with Orbweaver(a.recipe, a.database, out=(lambda m: print(m, file=sys.stderr, flush=True)) if a.cmd == "run" else None) as o:
+        with Orbweaver(a.recipe, a.database, out=(lambda m: print(m, file=sys.stderr, flush=True)) if a.cmd == "run" else None,
+                       proxy=getattr(a, "proxy", None), no_proxy=getattr(a, "no_proxy", None)) as o:
             if a.cmd == "check":
                 print(f"ok  {o.name}: {len(o.profile.sources)} source(s), fields {', '.join(o.fields)}")
             elif a.cmd == "preview":
@@ -49,6 +54,8 @@ def main(argv=None):
                 show(o.vote(a.up, a.down))
     except recipes.RecipeError as e:
         sys.exit("this recipe cannot be run:\n  " + "\n  ".join(e.problems))
+    except proxies.ProxyError as e:
+        sys.exit(str(e))
     return 0
 
 

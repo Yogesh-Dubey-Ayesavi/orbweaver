@@ -1,6 +1,6 @@
 """HTTP fetching: per-host rate limits, conditional requests, bounded retries, redirects.
 
-Reuses the project's curl_cffi session (browser-like TLS, honest User-Agent from AGENT_NAME).
+A curl_cffi session (browser-like TLS, honest User-Agent from AGENT_NAME), sent the way proxy.py says.
 Tests swap in a fixture fetcher with the same `fetch()` signature.
 """
 import hashlib
@@ -11,6 +11,8 @@ from collections import deque
 from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
+from ..config import agent_name, product_token
+from . import proxy as ways
 from . import urls
 
 BLOCK_STATUS = {401, 403, 429, 451}
@@ -151,9 +153,11 @@ class TooFast(Exception):
 
 
 class HttpFetcher:
-    def __init__(self, min_delay=0.0, timeout=17, retries=2, respect_robots=False, max_bytes=5_000_000, name=None, at_once=None):
-        from ..crawl.fetcher import PoliteFetcher
-        self._polite = PoliteFetcher(name=name)
+    def __init__(self, min_delay=0.0, timeout=17, retries=2, respect_robots=False, max_bytes=5_000_000, name=None, at_once=None,
+                 proxy=None):
+        self.name = name or agent_name()
+        self.token = product_token(self.name)
+        self.proxy = ways.resolve(proxy)
         self.timeout, self.retries, self.max_bytes = timeout, retries, max_bytes
         self.limiter = HostLimiter(min_delay, at_once)
         self.respect_robots = respect_robots
@@ -162,13 +166,14 @@ class HttpFetcher:
 
     def _session(self):
         if not hasattr(self._local, "s"):
-            self._local.s = self._polite._session()
+            self._local.s = self.proxy.session(impersonate="chrome")
+            self._local.s.headers.update({"User-Agent": f"{self.name}/1.0 (personal event reader)", "Accept": "text/html,text/plain"})
         return self._local.s
 
     def _robots_allows(self, url):
-        import robots_txt
+        from .._vendor.mapsee import robots_txt
         session = self._session()
-        r = self._robots.setdefault(self._polite.token, robots_txt.Robots(session, token=self._polite.token))
+        r = self._robots.setdefault(self.token, robots_txt.Robots(session, token=self.token))
         verdict = r.check(url)
         return verdict.get("allowed") is True
 

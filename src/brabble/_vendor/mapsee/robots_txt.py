@@ -239,7 +239,6 @@ class Robots:
         self.timeout = timeout
         self.token = token  # BRABBLE: was hard-wired to PRODUCT_TOKEN
         self._files: Dict[str, Dict[str, Any]] = {}
-        self.retried = self.recovered = 0
 
     def _load(self, origin: str) -> Dict[str, Any]:
         got = self._files.get(origin)
@@ -266,47 +265,6 @@ class Robots:
             got = {"status": "unreachable", "code": code, "robots": url}
         self._files[origin] = got
         return got
-
-    def prefetch(self, urls, workers: int = 16, make_session=None) -> None:
-        """Read every origin's file in parallel, so check() answers from memory.
-
-        For a whole-catalog audit: 2,372 origins one after another is twenty
-        minutes of waiting on other people's servers, and one Session shared
-        across threads is not something requests promises to survive. Each
-        worker gets its own, carrying the same headers.
-        """
-        import concurrent.futures as cf
-        origins = sorted({origin_of(u) for u in urls} - set(self._files))
-        if make_session is None:
-            import requests
-            headers = dict(self.session.headers)
-
-            def make_session():
-                s = requests.Session()
-                s.headers.update(headers)
-                return s
-
-        def one(origin):
-            return origin, Robots(make_session(), self.timeout)._load(origin)
-
-        with cf.ThreadPoolExecutor(max(1, workers)) as ex:
-            for origin, got in ex.map(one, origins):
-                self._files[origin] = got
-        # A BURST IS ITSELF WHAT GETS CHALLENGED. Sixteen connections at once
-        # from one address is what a shared host's WAF answers with its "One
-        # moment, please" page, and the same host hands over an ordinary
-        # robots.txt when asked alone. So nothing that came back challenged or
-        # unreachable is believed until it has been asked once more, one at a
-        # time - the ingest adapters never burst, so the quiet answer is the one
-        # they would get.
-        again = [o for o in origins if self._files[o]["status"] in ("challenge", "unreachable")]
-        self.retried, self.recovered = len(again), 0
-        quiet = Robots(make_session(), self.timeout)
-        for origin in again:
-            got = quiet._load(origin)
-            if got["status"] not in ("challenge", "unreachable"):
-                self.recovered += 1
-            self._files[origin] = got
 
     def check(self, url: str) -> Dict[str, Any]:
         f = self._load(origin_of(url))

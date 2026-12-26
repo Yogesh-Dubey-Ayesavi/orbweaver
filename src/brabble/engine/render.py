@@ -17,6 +17,7 @@ import time
 from dataclasses import dataclass, field
 from urllib.parse import parse_qsl, urlsplit
 
+from . import proxy as ways
 from .fetch import CHALLENGE_MARKERS
 
 SKIP_TYPES = {"image", "media", "font"}
@@ -67,13 +68,13 @@ def browser_path():
 class Renderer:
     """One browser in a process of its own. A page that hangs costs `hard` seconds, then that process is
     killed and the next visit starts a fresh one; it can never stall the crawl."""
-    def __init__(self, name, timeout=30, hard=75):
-        self.name, self.timeout, self.hard = name, timeout, hard
+    def __init__(self, name, timeout=30, hard=75, proxy=None):
+        self.name, self.timeout, self.hard, self.proxy = name, timeout, hard, ways.resolve(proxy)
         self._proc = self._conn = None
 
     def another(self):
         """A second browser with the same settings, for work done side by side."""
-        return Renderer(self.name, self.timeout, self.hard)
+        return Renderer(self.name, self.timeout, self.hard, self.proxy)
 
     def __enter__(self):
         return self
@@ -96,7 +97,7 @@ class Renderer:
             self._stop()
             mp = multiprocessing.get_context("spawn")
             self._conn, theirs = mp.Pipe()
-            self._proc = mp.Process(target=_serve, args=(theirs, self.name, self.timeout), daemon=True)
+            self._proc = mp.Process(target=_serve, args=(theirs, self.name, self.timeout, self.proxy), daemon=True)
             _start(self._proc)
             theirs.close()
         try:
@@ -125,9 +126,9 @@ def _start(proc):
             main.__dict__.update(kept)
 
 
-def _serve(conn, name, timeout):
+def _serve(conn, name, timeout, proxy):
     os.setsid()
-    with _Browser(name, timeout) as b:
+    with _Browser(name, timeout, proxy) as b:
         while True:
             try:
                 args = conn.recv()
@@ -137,7 +138,8 @@ def _serve(conn, name, timeout):
 
 
 class _Browser:
-    def __init__(self, name, timeout=30):
+    def __init__(self, name, timeout=30, proxy=ways.Proxy()):
+        self.proxy = proxy
         self.ua, self.timeout = f"{name}/1.0 (personal event reader)", timeout * 1000
         self._pw = self._browser = None
 
@@ -155,7 +157,7 @@ class _Browser:
         if not self._browser:
             from playwright.sync_api import sync_playwright
             self._pw = sync_playwright().start()
-            self._browser = self._pw.chromium.launch(executable_path=browser_path())
+            self._browser = self._pw.chromium.launch(executable_path=browser_path(), **self.proxy.browser())
         return self._browser
 
     def visit(self, url, interact=True, settle=3500) -> Visit:

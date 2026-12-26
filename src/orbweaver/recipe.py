@@ -19,12 +19,13 @@ from pathlib import Path
 
 import yaml
 
+from brabble.engine import proxy as proxies
 from brabble.engine.profile import ProfileError, build_profile
 
 TYPES = {"text": {"type": "string"}, "number": {"type": "number"}, "money": {"type": "string"}, "date": {"type": "string", "format": "date"},
          "time": {"type": "string", "format": "date-time"}, "link": {"type": "string", "format": "uri"}, "yes_no": {"type": "boolean"},
          "list": {"type": "array", "items": {"type": "string"}}}
-KEYS = {"name", "find", "skip", "sources", "fields", "need", "until", "same", "robots", "every", "new_per_run", "timezone"}
+KEYS = {"name", "find", "skip", "sources", "fields", "need", "until", "same", "robots", "every", "new_per_run", "timezone", "proxy", "no_proxy"}
 FIELD_KEYS = {"is", "type", "also", "not", "one_of"}
 RESERVED = {"url", "registration_url", "registration_deadline", "deadline_kind", "date_status", "deadline_status", "edition"}      # the engine gives these a meaning
 
@@ -101,6 +102,11 @@ def check(r):
             out.append("until: the name of a field whose type is date or time")
     if r.get("robots", "follow") not in ("follow", "ignore"):
         out.append("robots: follow or ignore")
+    for k, sound in (("proxy", proxies.sound), ("no_proxy", proxies.hosts)):
+        try:
+            sound(r.get(k))
+        except proxies.ProxyError as e:
+            out.append(f"{k}: {str(e).split(': ', 1)[-1]}")
     n = r.get("new_per_run", 0)
     if not isinstance(n, int) or isinstance(n, bool) or n < 0:
         out.append("new_per_run: a whole number; 0 for all there are")
@@ -138,7 +144,7 @@ def build(source, base=None):
         "admission": {"must_have": need},
         "schedule": {"harvest_every": str(r.get("every", "24h"))},
         "crawl": {"respect_robots": r.get("robots", "follow") == "follow", "aim": r.get("new_per_run", 0), "repair": "now",
-                  "give_up_after": 5, **({"default_timezone": r["timezone"]} if r.get("timezone") else {})},
+                  "give_up_after": 5, "proxy": r.get("proxy"), "no_proxy": r.get("no_proxy"), **({"default_timezone": r["timezone"]} if r.get("timezone") else {})},
     }
     if r.get("skip"):
         spec["kinds"] = {"field": None, "types": {"wanted": {"wanted": r["find"]}, "not_wanted": list(r["skip"])}, "examples": f"{r['name']}.votes.jsonl"}

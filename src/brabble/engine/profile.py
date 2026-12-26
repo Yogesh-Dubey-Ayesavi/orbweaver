@@ -11,6 +11,7 @@ from pathlib import Path
 import yaml
 from jsonschema import Draft202012Validator
 
+from . import proxy as proxies
 from .normalize import PARSERS
 
 VOCAB_PATH = Path(__file__).parent / "vocab" / "schemaorg.json"
@@ -36,7 +37,7 @@ DEFAULTS = {
     "admission": {"strict": False, "must_have": [], "one_of": [], "important": [], "min_important": 0, "block": [], "max_ahead": None},      # what may be listed; see admit.py
     "crawl": {"min_delay": 0.0, "timeout": 17, "retries": 2, "workers": 4, "reuse_seconds": 300, "at_once": {}, "aim": 0, "reread_after": "7d",
               "give_up_after": 0, "site_minutes": 0, "repair": "now",
-              "respect_robots": False, "default_timezone": None},
+              "respect_robots": False, "default_timezone": None, "proxy": None, "no_proxy": None},
 }
 
 
@@ -142,6 +143,7 @@ class Profile:
         self.sources = spec["sources"]
         self.inputs = spec["inputs"]
         self.discovery, self.dedup = spec["discovery"], spec["deduplication"]
+        self.proxy, self.no_proxy = (spec["crawl"].pop(k, None) for k in ("proxy", "no_proxy"))      # out of the spec: that is stored, and a proxy may hold a password
         self.crawl, self.schedule, self.expiration = spec["crawl"], spec["schedule"], spec["expiration"]
         self.site_scoring, self.admission = spec["site_scoring"], spec["admission"]
         self.rules = spec["fields"]
@@ -442,6 +444,11 @@ def build_profile(spec, base_dir=Path("."), name=None, path=None):
     for key in ("give_up_after", "site_minutes"):
         if not num(spec["crawl"][key]):
             problems.append(f"crawl.{key}: a number, 0 for no limit")
+    for key, sound in (("proxy", proxies.sound), ("no_proxy", proxies.hosts)):
+        try:
+            sound(spec["crawl"][key])
+        except proxies.ProxyError as e:
+            problems.append(f"crawl.{key}: {str(e).split(': ', 1)[-1]}")
     tz = spec["crawl"].get("default_timezone")
     if tz:
         try:

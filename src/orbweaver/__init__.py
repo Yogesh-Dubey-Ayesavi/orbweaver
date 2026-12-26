@@ -7,7 +7,9 @@
     for offer in orb.records():
         print(offer["name"], offer["url"])
 """
+from brabble.engine.proxy import ProxyError
+
 from .core import Orbweaver
 from .recipe import RecipeError
 
-__all__ = ["Orbweaver", "RecipeError"]
+__all__ = ["Orbweaver", "ProxyError", "RecipeError"]

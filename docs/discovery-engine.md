@@ -4,11 +4,11 @@ For most uses a [recipe](../README.md#write-a-recipe) is enough; this page is ab
 
 One engine finds opportunities from many sources, merges the duplicates and keeps the records current. What it collects is decided by a versioned YAML **profile**, not by code. `profiles/hackathons.yaml` and `profiles/jobs.yaml` run on the same engine, and `profiles/grants.yaml` runs from a custom JSON Schema and a saved announcement.
 
-Code: `src/brabble/engine/`. Command: `discover` (or `brabble discover`).
+Code: `src/brabble/engine/`. Command: `discover`.
 
 ## Run it
 
-    python -m pip install -e ".[all]"               # includes spaCy's small English model (CPU, offline)
+    python -m pip install -e .                       # includes spaCy's small English model (CPU, offline)
     createdb brabble_discover                       # or: export DISCOVER_DATABASE_URL=postgresql://user@host/db
     export AGENT_NAME=<a name that is yours>        # sent as "<name>/1.0 (personal event reader)"
 
@@ -83,7 +83,7 @@ Repeats: one name with the same first or last day and no contradiction about the
     schedule: {discover_every, refresh_every}
     expiration: {field, grace_days, undated}     # undated: keep = records need no date; only a passed `field` ends them
     admission: {strict, must_have, one_of, important, min_important, block, max_ahead}
-    crawl: {min_delay, timeout, retries, workers, reuse_seconds, respect_robots, default_timezone, timezone_abbreviations}
+    crawl: {min_delay, timeout, retries, workers, reuse_seconds, respect_robots, default_timezone, timezone_abbreviations, proxy, no_proxy}
 
 Rules fill what structured data left empty (`override: true` replaces it). Aliases are text labels and also JSON keys. `means` is a sentence saying what the field is: names a site uses that match nothing else are compared with it by meaning. `from` reads another field, `template` builds a value from a JSON item's keys (`https://{slug}.example/`), `map` turns text into an enum value. A **source** can replace any rule, give its own `include`/`exclude`, and name an `item_selector` when a listing is a page of cards. Parsers (a fixed list, never code): `text list datetime date date_start date_end number integer money boolean url`.
 
@@ -118,7 +118,7 @@ Fixtures are saved pages in `tests/fixtures/engine/sites/` plus `labeled_pairs.j
 
 ## Not supported
 
-PDF documents (fetched, counted as unsupported); pages that need a browser to render; spaCy matchers (optional in the brief) are not wired in; `.eml` digests are read through the existing inbox loader but are untested here; job postings with no identifier and similar titles will mostly go to review rather than merge.
+PDF documents (fetched, counted as unsupported); pages that need a browser to render; spaCy matchers (optional in the brief) are not wired in; job postings with no identifier and similar titles will mostly go to review rather than merge.
 
 ## The crawler layer and speed
 
@@ -129,5 +129,21 @@ PDF documents (fetched, counted as unsupported); pages that need a browser to re
 | `--workers` | 32 for harvest and crawl | websites read side by side |
 | `--browsers` or `DISCOVER_BROWSERS` | half the cores, 1 to 3 | browsers open at once; each takes a few hundred MB |
 | `DISCOVER_DB_SAVERS` | 8 | connections kept open for saving records |
+
+## Proxies
+
+`engine/proxy.py` decides which way requests go out. It is asked each time a run starts, so nothing about it is fixed at install time. `run`, `learn`, `seek`, `harvest`, `crawl`, `worker`, `teach` and `audit` take it on the command line:
+
+    discover harvest --profile hackathons --proxy http://host:8080 --no-proxy intranet.example.com
+
+Order: `--proxy`, then the profile's `crawl.proxy` (`${NAME}` is filled in from the environment), then `ORBWEAVER_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, `HTTP_PROXY`. `none` means no proxy. The README lists the accepted addresses and what goes through.
+
+- `proxy.py` makes the only HTTP session in the code, and `render.py` starts the only browser; both take the same `Proxy`. A test fails if another file opens a connection of its own.
+- `HttpFetcher`, `Renderer` and `Crawler.for_profile` look in the environment when they are given none, so code that forgets to pass a proxy still uses the one set there.
+- The proxy is taken out of the profile's spec before that is saved in the `profiles` table, since it may hold a password.
+- `discover run` reads all its profiles through one connection setting. Profiles with different proxies have to be run one at a time.
+- `discover worker` reads the environment it was started with. Restart it after changing `.env`.
+
+## Speed of a harvest
 
 Each harvest prints the seconds spent on lists, details and sign-up pages.

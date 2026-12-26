@@ -2,6 +2,7 @@
 import os
 
 from brabble.engine import admit, export, kinds, urls
+from brabble.engine import proxy as proxies
 from brabble.engine.crawler import Crawler
 from brabble.engine.learn import Harvest, Learner
 from brabble.engine.sites import Sites
@@ -18,13 +19,37 @@ def _quiet(_):
 
 class Orbweaver:
     """`recipe` is a file, YAML text or a mapping. `database` is a PostgreSQL address; without one, DISCOVER_DATABASE_URL.
-    `preview` needs no database. `web` replaces the network, for tests."""
-    def __init__(self, recipe, database=None, *, browser=True, browsers=1, out=None, web=None, folder=None):
+    `preview` needs no database. `web` replaces the network, for tests.
+    `proxy` is where requests go out: 'http://name:password@host:8080', 'socks5://host:1080', or False for straight. Without
+    one, the recipe's `proxy:` holds, then ORBWEAVER_PROXY. Set `orb.proxy` at any time: the next call follows it."""
+    def __init__(self, recipe, database=None, *, browser=True, browsers=1, out=None, web=None, folder=None, proxy=None, no_proxy=None):
         self.profile = recipes.build(recipe, folder)
+        if proxy is not None:
+            self.proxy = proxy
+        if no_proxy is not None:
+            self.no_proxy = no_proxy
         self.name = self.profile.name
         self.fields = [k for k in self.profile.schema.props if k != "url"]
         self._database = database or os.environ.get("DISCOVER_DATABASE_URL", DATABASE)
         self._browser, self._browsers, self._out, self._given, self._db = browser, browsers, out or _quiet, web, None
+
+    @property
+    def proxy(self):
+        return self.profile.proxy
+
+    @proxy.setter
+    def proxy(self, value):
+        proxies.sound(value)
+        self.profile.proxy = value
+
+    @property
+    def no_proxy(self):
+        return self.profile.no_proxy
+
+    @no_proxy.setter
+    def no_proxy(self, value):
+        proxies.hosts(value)
+        self.profile.no_proxy = value
 
     # ---- reading the web ----------------------------------------------------------------------
     def _web(self):

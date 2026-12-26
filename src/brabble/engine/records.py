@@ -416,8 +416,8 @@ class Semantics:
             with _MEANING:
                 props = list(self.means)
                 if not hasattr(self, "_at"):
-                    self._at = Reader.get().points(list(self.means.values()))
-                for n, near in zip(todo, Reader.get().points(todo) @ self._at.T):
+                    self._at = Reader.get(self.p).points(list(self.means.values()))
+                for n, near in zip(todo, Reader.get(self.p).points(todo) @ self._at.T):
                     order = near.argsort()[::-1]
                     sure = near[order[0]] >= CLOSE and (len(order) < 2 or near[order[0]] - near[order[1]] >= CLEARLY)
                     self._seen[n] = props[order[0]] if sure else None

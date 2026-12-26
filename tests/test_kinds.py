@@ -32,7 +32,7 @@ def test_what_is_not_asked_for_is_turned_away(eyes, name):
 
 def test_a_text_is_read_once(eyes, monkeypatch):
     eyes.tell({"name": "Seed Investors Meetup"})
-    monkeypatch.setattr(kinds.Reader.get(), "points", lambda texts: pytest.fail("read again"))
+    monkeypatch.setattr(kinds.Reader.get(eyes.p), "points", lambda texts: pytest.fail("read again"))
     eyes.tell({"name": "Seed Investors Meetup"})
 
 

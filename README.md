@@ -45,6 +45,7 @@ Each book comes back like this:
 - [Recipe reference](#recipe-reference)
 - [Python reference](#python-reference)
 - [Command reference](#command-reference)
+- [Using a proxy](#using-a-proxy)
 - [Questions and problems](#questions-and-problems)
 - [Large crawls: engine profiles](#large-crawls-engine-profiles)
 - [Development](#development)
@@ -72,7 +73,7 @@ git clone https://github.com/Yogesh-Dubey-Ayesavi/orbweaver.git
 cd orbweaver
 python3.13 -m venv .venv
 source .venv/bin/activate
-python -m pip install -e ".[all]"
+python -m pip install -e .
 ```
 
 **2. Install the browser** it uses to open pages drawn by JavaScript
@@ -223,6 +224,8 @@ until: ends
 | `same` | no | Fields that identify an item, such as `[name, city]`. Records that agree on all of them are merged, even if their links differ. |
 | `new_per_run` | no | Stop each run after about this many new records. `0`, the default, means no limit. |
 | `timezone` | no | For sites that give times without a time zone, for example `Asia/Kolkata`. |
+| `proxy` | no | Send every request through this proxy; see [Using a proxy](#using-a-proxy). |
+| `no_proxy` | no | A list of hosts to reach without the proxy. |
 | `robots` | no | `follow` (default) obeys each site's `robots.txt`. `ignore` doesn't. |
 
 ### Fields
@@ -253,10 +256,10 @@ If a sentence contains a comma and you use `{ }`, put it in quotes: `{is: "Its s
 ## Python reference
 
 ```python
-Orbweaver(recipe, database=None)
+Orbweaver(recipe, database=None, proxy=None, no_proxy=None)
 ```
 
-`recipe` is a path to a YAML file, YAML text, or a dict, so a program can build recipes itself. `database` is a PostgreSQL address; without it, `DISCOVER_DATABASE_URL` is used.
+`recipe` is a path to a YAML file, YAML text, or a dict, so a program can build recipes itself. `database` is a PostgreSQL address; without it, `DISCOVER_DATABASE_URL` is used. `proxy` and `no_proxy` are explained under [Using a proxy](#using-a-proxy).
 
 | Method | What it does | What it returns |
 | --- | --- | --- |
@@ -267,7 +270,7 @@ Orbweaver(recipe, database=None)
 | `held()` | Shows what was held back. | A list such as `[{"why": "no price", "count": 3, "examples": [...]}]` |
 | `vote(up=[], down=[])` | Marks links as wanted or unwanted, and judges every record again by them. Needs `skip` in the recipe. | How many votes were learned, and how many records moved |
 
-A mistake in the recipe raises `RecipeError`. Its `problems` list names every mistake at once.
+A mistake in the recipe raises `RecipeError`. Its `problems` list names every mistake at once. A proxy that can't be used raises `ProxyError`.
 
 ## Command reference
 
@@ -279,6 +282,78 @@ A mistake in the recipe raises `RecipeError`. Its `problems` list names every mi
 | `orbweaver records FILE` | Prints the records. `--format csv`, `--limit N`, `--expired` |
 | `orbweaver held FILE` | Prints what was held back, and why |
 | `orbweaver vote FILE --up LINK --down LINK` | Marks records as wanted or unwanted |
+
+`preview`, `run` and `vote` also take `--proxy ADDRESS` and `--no-proxy HOSTS`.
+
+## Using a proxy
+
+You choose the proxy when you run Orbweaver, not when you install it. Two runs can use two different proxies.
+
+**For one run**, name it in the command:
+
+```bash
+orbweaver run recipes/books.yaml --proxy http://proxy.example.com:8080
+```
+
+**From Python**, pass it in. You can also change it later; the next `preview()` or `run()` uses the new one:
+
+```python
+orb = Orbweaver("recipes/books.yaml", proxy="http://proxy.example.com:8080")
+orb.run(new=30)
+
+orb.proxy = "socks5://other.example.com:1080"
+orb.run(new=30)
+```
+
+**For every run**, set it in the environment or in `.env`. This is the best place for a proxy with a password:
+
+```bash
+ORBWEAVER_PROXY=http://name:password@proxy.example.com:8080
+```
+
+**For one recipe**, write it in the recipe. Use `${...}` to take the address from the environment, so the password isn't in the file:
+
+```yaml
+proxy: ${SHOP_PROXY}
+no_proxy: [intranet.example.com]
+```
+
+### Which setting wins
+
+The first one that is set:
+
+1. `--proxy`, or `proxy=` in Python
+2. `proxy:` in the recipe
+3. `ORBWEAVER_PROXY`
+4. The usual `HTTPS_PROXY`, `ALL_PROXY`, then `HTTP_PROXY`. Whichever is found first is used for all requests, both `http://` and `https://`.
+
+To use no proxy even though a later one is set, write `none`, or `proxy=False` in Python. The proxy in your macOS or Windows system settings isn't used.
+
+### What goes through it
+
+| Request | Through the proxy |
+| --- | :---: |
+| Pages, data calls and redirects | yes |
+| `robots.txt` | yes |
+| The browser, with everything a page loads in it | yes |
+| The language model's download on the first crawl | yes |
+| Your PostgreSQL connection | no |
+| `pip install` and `playwright install` | no; set `HTTPS_PROXY` while you run those |
+
+### Addresses it accepts
+
+| Address | Notes |
+| --- | --- |
+| `http://host:8080` | The usual kind. It carries `https://` sites too. |
+| `http://name:password@host:8080` | In a password, write `@` as `%40`, `:` as `%3A` and `/` as `%2F`. |
+| `https://host:443` | Only if the connection to the proxy itself is encrypted. |
+| `socks5://host:1080` | The proxy also looks up the site names. The browser can't log in to a SOCKS proxy, so with a name and password you need `Orbweaver(..., browser=False)`. |
+
+Hosts to reach directly go in `--no-proxy a.com,b.com`, `no_proxy`, `ORBWEAVER_NO_PROXY` or `NO_PROXY`. Each covers its subdomains.
+
+### If the proxy doesn't work
+
+The proxy is tried before any site is read. If it doesn't answer or refuses the login, the run stops with a `ProxyError`. If it fails during a run, those requests fail; they are never sent directly instead. Passwords are left out of error messages and aren't saved in the database.
 
 ## Questions and problems
 
@@ -366,6 +441,7 @@ src/orbweaver/         the part you use
   core.py              the Orbweaver class
   cli.py               the orbweaver command
 src/brabble/engine/    the engine underneath
+  proxy.py             decides which way requests go out
   crawler.py           downloads pages and shares the browsers
   learn.py             works out how a site shows its list
   records.py           finds repeated items and matches columns to fields
@@ -389,6 +465,6 @@ The engine's package is called `brabble` because it was first built for the Brab
 
 ## Credits
 
-- [Mapsee](https://github.com/tophe112-source/mapsee-aggregator) (MIT): the `robots.txt` parser, and the event reader in the older `brabble` collectors
+- [Mapsee](https://github.com/tophe112-source/mapsee-aggregator) (MIT): the `robots.txt` parser
 - [bge-small-en-v1.5](https://huggingface.co/BAAI/bge-small-en-v1.5): the model that compares meanings
 - [spaCy](https://spacy.io): reading dates in sentences

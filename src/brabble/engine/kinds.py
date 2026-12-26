@@ -23,6 +23,7 @@ import yaml
 
 from .. import ROOT
 from . import normalize as N
+from . import proxy as ways
 
 MODEL = ROOT / "models" / "bge-small-en-v1.5"
 SOURCE = "https://huggingface.co/Xenova/bge-small-en-v1.5/resolve/ea104dacec62c0de699686887e3f920caeb4f3e3/"
@@ -39,13 +40,13 @@ class Reader:
     """The sentence model. One for the whole program, loaded when first needed."""
     _one, _lock = None, threading.Lock()
 
-    def __init__(self):
+    def __init__(self, way):
         try:
             import onnxruntime as ort
             from tokenizers import Tokenizer
         except ImportError as e:
             raise RuntimeError("this profile sorts by meaning: it needs onnxruntime and tokenizers (Python 3.12 to 3.14)") from e
-        self._fetch()
+        self._fetch(way)
         self.tok = Tokenizer.from_file(str(MODEL / "tokenizer.json"))
         self.tok.enable_truncation(TOKENS)
         self.tok.enable_padding()
@@ -54,14 +55,14 @@ class Reader:
         self.net = ort.InferenceSession(str(MODEL / "model.onnx"), so, providers=["CPUExecutionProvider"])
 
     @staticmethod
-    def _fetch():
+    def _fetch(way):
         """The model's files, once; checked, so that a cut-off download is never used."""
         for name, (path, sha) in FILES.items():
             at = MODEL / name
             if at.is_file():
                 continue
-            import requests
-            r = requests.get(SOURCE + path, timeout=120)
+            with way.session() as s:
+                r = s.get(SOURCE + path, timeout=300)
             r.raise_for_status()
             if hashlib.sha256(r.content).hexdigest() != sha:
                 raise RuntimeError(f"{name}: the download is not the file expected")
@@ -71,9 +72,10 @@ class Reader:
             part.rename(at)
 
     @classmethod
-    def get(cls):
+    def get(cls, profile):
+        """`profile` says which way to download it, the first time."""
         with cls._lock:
-            cls._one = cls._one or cls()
+            cls._one = cls._one or cls(ways.of(profile))
             return cls._one
 
     def points(self, texts, batch=16):
@@ -106,8 +108,8 @@ def text_of(fields, name_field="name"):
 
 
 class Kinds:
-    def __init__(self, field, types, examples):
-        self.field, self.types, self.examples = field, types, examples
+    def __init__(self, field, types, examples, profile):
+        self.field, self.types, self.examples, self.p = field, types, examples, profile
         self.names = list(types["wanted"])
         self._ready, self._lock = None, threading.Lock()
         self._points, self._new = {}, {}
@@ -121,7 +123,7 @@ class Kinds:
         keys = [self.key(t) for t in texts]
         todo = {k: t for k, t in zip(keys, texts) if k not in self._points}
         if todo:
-            got = dict(zip(todo, Reader.get().points(list(todo.values())).astype(np.float32)))
+            got = dict(zip(todo, Reader.get(self.p).points(list(todo.values())).astype(np.float32)))
             self._points.update(got)
             self._new.update(got)
         return np.array([self._points[k] for k in keys], dtype=np.float64)
@@ -218,7 +220,7 @@ def of(profile):
         spec = profile.spec.get("kinds")
         if spec:
             types, examples = _files(spec, profile.path.parent)
-            profile._kinds = Kinds(spec["field"], types, examples)
+            profile._kinds = Kinds(spec["field"], types, examples, profile)
         else:
             profile._kinds = None
     return profile._kinds

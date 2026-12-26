@@ -16,6 +16,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from . import proxy as ways
 from . import urls
 from .discover import links_from
 from .extract import Extractor
@@ -43,16 +44,20 @@ class Engine:
     def __init__(self, database_url, fetcher=None, clock=None, out=print):
         self.store = Store(database_url)
         self.store.init()
-        self.fetcher, self.clock, self.out = fetcher, clock or _now, out
+        self.fetcher, self.given, self.clock, self.out = fetcher, fetcher is not None, clock or _now, out
         self.shared = {}      # url_key -> FetchResult: one request per URL per invocation, shared by profiles
 
     # ---- public ----------------------------------------------------------------------
     def run(self, profiles, kind="full", inputs=None, scheduled=False, budget=None):
         self.shared = {}      # one request per URL per invocation; never carried over to the next
-        if self.fetcher is None:
-            c = [p.crawl for p in profiles]
+        if not self.given:
+            c, out = [p.crawl for p in profiles], {ways.of(p) for p in profiles}
+            if len(out) > 1:
+                raise ways.ProxyError("these profiles use different proxies: run them one at a time")
+            way = out.pop().ready(browser=False, host=next((urls.host(s["url"]) for p in profiles for s in p.sources), None)) if out else None
+        if not self.given and (self.fetcher is None or self.fetcher.proxy != way):
             self.fetcher = HttpFetcher(min_delay=max(x["min_delay"] for x in c), timeout=max(x["timeout"] for x in c),
-                                       retries=max(x["retries"] for x in c), respect_robots=any(x["respect_robots"] for x in c))
+                                       retries=max(x["retries"] for x in c), respect_robots=any(x["respect_robots"] for x in c), proxy=way)
         return [self._run_profile(p, kind, inputs or [], scheduled, budget) for p in profiles]
 
     def due(self, profile, now=None):
@@ -331,7 +336,7 @@ class Engine:
 
     # ---- saved announcements, e-mails, local documents ---------------------------------------
     def _local_inputs(self, profile, ex, cli_inputs, run_id, now, stats, failures):
-        from ..collect.inbox import load
+        from .saved import load
         base = profile.path.parent if profile.path else Path(".")
         paths = []
         for pattern in list(profile.inputs) + list(cli_inputs):

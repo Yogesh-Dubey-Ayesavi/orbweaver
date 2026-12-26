@@ -1,4 +1,4 @@
-"""`discover` command line (also `brabble discover ...`).
+"""`discover` command line.
 
     discover validate --all
     discover run --profile NAME.yaml              discover run --all
@@ -21,6 +21,7 @@ import sys
 from pathlib import Path
 
 from .. import ROOT
+from . import proxy as proxies
 from .profile import ProfileError, load_profile
 
 PROFILES = ROOT / "profiles"
@@ -110,9 +111,23 @@ def main(argv=None):
     p.add_argument("pairs", help="JSON file: [{a: fields, b: fields, same: bool}]")
     for name in ("learn", "harvest", "seek", "crawl"):
         sub.choices[name].add_argument("--browsers", type=int, help="browsers open at once (default: DISCOVER_BROWSERS, else up to 3)")
+    for name in ("run", "learn", "harvest", "seek", "crawl", "worker", "audit", "teach"):
+        proxies.options(sub.choices[name])
     args = ap.parse_args(argv)
 
     profiles = resolve_profiles(args.profile, getattr(args, "all", False))
+    try:
+        for pr in profiles:                    # said on the command line: before what the profile says
+            for key in ("proxy", "no_proxy"):
+                if getattr(args, key, None) is not None:
+                    proxies.sound(args.proxy)
+                    setattr(pr, key, getattr(args, key))
+        return _run(args, profiles)
+    except proxies.ProxyError as e:
+        sys.exit(str(e))
+
+
+def _run(args, profiles):
     if args.cmd == "validate":
         for pr in profiles:
             print(f"ok  {pr.name} v{pr.version}  schema={pr.schema.source}  fields={len(pr.schema.props)}  sources={len(pr.sources)}")
