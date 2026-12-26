@@ -450,9 +450,14 @@ src/brabble/engine/    the engine underneath
   match.py             decides when two records are the same item
   admit.py             decides which records are held back
   runs.py              continues a run that was cut off
+  saved.py             reads announcements you saved as files
 recipes/               example recipes
 profiles/              engine profiles
+docs/                  engine documentation
+tests/                 tests and the saved pages they read
 ```
+
+The repository holds only the crawler. What you collect goes to your PostgreSQL database. Git ignores exported `.csv` files in `data/`, the downloaded model in `models/`, and anything you put in `archive/`.
 
 The engine's package is called `brabble` because it was first built for the Brabble directory.
 

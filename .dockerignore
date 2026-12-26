@@ -11,4 +11,3 @@ data/pg/
 data/pg.log
 data/*.dump
 data/*.csv
-data/snapshots/

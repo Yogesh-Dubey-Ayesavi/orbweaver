@@ -1,5 +1,4 @@
-"""Settings from the environment, saved announcements, and the kept snapshots."""
-import json
+"""Settings from the environment and saved announcements."""
 import os
 from pathlib import Path
 
@@ -36,9 +35,3 @@ def test_saved_announcements_are_read():
     assert [(x["title"], x["source"]) for x in mail] == [("Community Hackathon", "https://example.org/build"), ("Example Design Challenge", "https://example.org/second")]
     assert "Register by 9 January 2027" in mail[0]["text"] and len(lines) == 3
     assert feed == [{"title": "Sample Hackathon", "source": "https://example.org/sample", "text": "Virtual event. Register by 18 Jan 2027. Submit by 22 Jan 2027."}]
-
-
-def test_snapshots():
-    snap = ROOT / "data" / "snapshots"
-    assert len(json.loads((snap / "remote_hackathons.json").read_text(encoding="utf8"))) == 19
-    assert len(json.loads((snap / "Brabble-Opportunities.json").read_text(encoding="utf8"))["events"]) == 23
