@@ -285,6 +285,41 @@ Put this on the first line of a recipe. Editors with YAML language support, such
 # yaml-language-server: $schema=../src/orbweaver/recipe.schema.json
 ```
 
+## Correcting mistakes
+
+When some values come out wrong, correct a few by hand and Orbweaver learns from them.
+
+1. Write saved records to a file. This makes `books.snapshot.yaml` next to the recipe:
+
+   ```bash
+   orbweaver snapshot recipes/books.yaml
+   ```
+
+2. Open the file and correct it:
+
+   | What is wrong | What to write |
+   | --- | --- |
+   | A value is wrong or missing | The right value |
+   | A value shouldn't be there | `null` |
+   | The record isn't what you asked for | `wanted: false` |
+
+   Anything you leave as it is counts as right. Delete the records, or single lines, that you didn't check.
+
+3. Learn from it, then collect again:
+
+   ```bash
+   orbweaver learn recipes/books.yaml
+   orbweaver run recipes/books.yaml
+   ```
+
+What is learned depends on the property:
+
+- **A value read from the page.** Orbweaver opens the source, finds where your value stands, and reads that place from then on. The next run reads the saved records again.
+- **A property with `enum`.** It is chosen by comparing each record with your examples. This needs at least 3 examples each of two or more choices, and is only used if at least 80% of your examples can be told from the others.
+- **An unwanted record.** Similar records are held back, even if the recipe has no `skip`.
+
+`learn` prints how many values were right before and after, with a note where nothing could be learned. The lessons are kept in `books.learned.json`. Keep that file with the recipe; delete it to forget them.
+
 ## Python reference
 
 ```python
@@ -300,7 +335,8 @@ Orbweaver(recipe, database=None, proxy=None, no_proxy=None)
 | `records(limit=None, offset=0, include_expired=False)` | Reads the saved records, newest first. | A list of dicts with your fields and `url`, `id`, `status`, `updated_at`, `sources` |
 | `csv()` | The saved records as CSV. | Text |
 | `held()` | Shows what was held back. | A list such as `[{"why": "no price", "count": 3, "examples": [...]}]` |
-| `vote(up=[], down=[])` | Marks links as wanted or unwanted, and judges every record again by them. Needs `skip` in the recipe. | How many votes were learned, and how many records moved |
+| `snapshot(path=None, limit=50)` | Writes saved records to a YAML file for you to correct. | The file's path |
+| `learn(path=None)` | Learns from the corrected file; see [Correcting mistakes](#correcting-mistakes). | For each property: how many were `checked` and `corrected`, and how many were right before and after |
 
 A mistake in the recipe raises `RecipeError`. Its `problems` list names every mistake at once. A proxy that can't be used raises `ProxyError`.
 
@@ -313,9 +349,10 @@ A mistake in the recipe raises `RecipeError`. Its `problems` list names every mi
 | `orbweaver run FILE` | Collects. `--new N` limits new records; `--relearn` studies the sites again. |
 | `orbweaver records FILE` | Prints the records. `--format csv`, `--limit N`, `--expired` |
 | `orbweaver held FILE` | Prints what was held back, and why |
-| `orbweaver vote FILE --up LINK --down LINK` | Marks records as wanted or unwanted |
+| `orbweaver snapshot FILE` | Writes records to a file for you to correct. `--limit N`, `--file PATH` |
+| `orbweaver learn FILE` | Learns from the corrected file. `--file PATH` |
 
-`preview`, `run` and `vote` also take `--proxy ADDRESS` and `--no-proxy HOSTS`.
+`preview`, `run` and `learn` also take `--proxy ADDRESS` and `--no-proxy HOSTS`.
 
 ## Where records are saved
 
@@ -430,7 +467,7 @@ Matching by description alone is deliberately careful. In a test on 40 column na
 
 ### Records I don't want are collected
 
-Describe them under `skip`. If some still get through, mark a few with `vote`; similar ones are then judged the same way.
+Describe them under `skip`. If some still get through, set `wanted: false` on a few of them in a snapshot and run `learn`; see [Correcting mistakes](#correcting-mistakes). Similar ones are then judged the same way.
 
 <details>
 <summary>How accurate is this sorting?</summary>
@@ -445,7 +482,7 @@ It was measured on our events profile with 557 hand-labelled events, each judged
 | Wanted events kept | 179 of 194 |
 | Unwanted events let in | 18 of 363 |
 
-A new recipe has only your descriptions to go by, so expect lower accuracy until you have voted on some records.
+A new recipe has only your descriptions to go by, so expect lower accuracy until you have corrected some records.
 
 </details>
 
@@ -494,6 +531,8 @@ The tests run on saved pages and temporary databases, so they never touch your d
 src/orbweaver/         the part you use
   recipe.py            reads and checks a recipe
   core.py              the Orbweaver class
+  lessons.py           what your corrections teach
+  trace.py             finds where a corrected value stands on a site
   cli.py               the orbweaver command
 src/brabble/engine/    the engine underneath
   proxy.py             decides which way requests go out

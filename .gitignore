@@ -29,5 +29,5 @@ data/*.csv
 archive/
 *.egg-info/
 
-# Votes on what a recipe collected
-recipes/*.votes.jsonl
+# Snapshots are for correcting by hand; what was learned from them (*.learned.json) belongs with the recipe
+*.snapshot.yaml

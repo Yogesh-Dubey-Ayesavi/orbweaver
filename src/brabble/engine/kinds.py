@@ -111,6 +111,7 @@ class Kinds:
     def __init__(self, field, types, examples, profile):
         self.field, self.types, self.examples, self.p = field, types, examples, profile
         self.names = list(types["wanted"])
+        self._told = {e["text"]: e["wanted"] for e in examples}
         self._ready, self._lock = None, threading.Lock()
         self._points, self._new = {}, {}
 
@@ -164,8 +165,10 @@ class Kinds:
 
     def tell(self, fields, name_field="name"):
         """(the kind, None) or (None, why not)."""
-        kind, closer, says = self.weigh([text_of(fields, name_field)])[0]
-        return (kind, None) if closer > 0 and says > 0 else (None, NOT)
+        text = text_of(fields, name_field)
+        kind, closer, says = self.weigh([text])[0]
+        told = self._told.get(text)                   # a person has judged this very one
+        return (kind, None) if (told if told is not None else closer > 0 and says > 0) else (None, NOT)
 
     def clear_no(self, names):
         """For each name: is it plain from the name alone that this is not asked for?"""
@@ -234,7 +237,7 @@ def _examples(path):
 def _files(spec, base):
     """`types` is a file or the descriptions themselves; the examples start empty where a profile brings none."""
     types = spec["types"] if isinstance(spec["types"], dict) else yaml.safe_load((base / spec["types"]).read_text(encoding="utf-8"))
-    return types, _examples(base / spec["examples"])
+    return types, spec["examples"] if isinstance(spec["examples"], list) else _examples(base / spec["examples"])
 
 
 def problems(spec, props, base):

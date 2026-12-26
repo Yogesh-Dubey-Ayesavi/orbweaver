@@ -141,15 +141,11 @@ def test_a_site_may_call_a_fact_something_else():
     assert cols["saving"]["col"] == "percent_off"
 
 
-def test_skip_and_votes_decide_what_belongs(db, tmp_path):
+def test_skip_decides_what_belongs(db):
     cards = [card(i) for i in range(5)] + ['<li class="deal"><h3 class="name"><a href="/offers/tool-9">We are hiring a senior accountant, apply now</a></h3><p class="saving">Full time job</p></li>']
-    with Orbweaver(RECIPE + "skip: [A job opening at a company]\n", db, web=web(cards), folder=tmp_path) as o:
+    with Orbweaver(RECIPE + "skip: [A job opening at a company]\n", db, web=web(cards)) as o:
         o.run()
         assert {r["name"] for r in o.records()} == {f"Handy Tool {i}" for i in range(5)}
-        got = o.vote(down=["https://deals.example/offers/tool-1", "https://nowhere.example/"])
-        assert got["learned"] == 1 and got["not_found"] == ["https://nowhere.example/"] and (tmp_path / "offers.votes.jsonl").is_file()
-    with Orbweaver(RECIPE, db, web=web(cards)) as o, pytest.raises(RecipeError, match="skip"):
-        o.vote(up=["https://deals.example/offers/tool-1"])
 
 
 def test_a_grid_cut_into_rows_is_one_list_and_a_tooltip_completes_a_name():

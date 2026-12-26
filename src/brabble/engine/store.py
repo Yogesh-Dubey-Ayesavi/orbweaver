@@ -69,6 +69,8 @@ CREATE TABLE IF NOT EXISTS site_pages(
 CREATE TABLE IF NOT EXISTS run_lists(
   run_id bigint, url_key text, result jsonb, PRIMARY KEY(run_id, url_key));
 CREATE TABLE IF NOT EXISTS kind_points(text_key text PRIMARY KEY, point bytea);
+CREATE TABLE IF NOT EXISTS snapshots(
+  profile text PRIMARY KEY, taken_at timestamptz, records jsonb, reread boolean DEFAULT false);
 CREATE TABLE IF NOT EXISTS run_done(
   run_id bigint, key text, PRIMARY KEY(run_id, key));
 CREATE INDEX IF NOT EXISTS site_pages_due ON site_pages(profile, site, due_at);

@@ -17,7 +17,7 @@ from .normalize import PARSERS
 VOCAB_PATH = Path(__file__).parent / "vocab" / "schemaorg.json"
 DATATYPES = {"Text", "URL", "Number", "Integer", "Boolean", "Date", "DateTime"}
 SOURCE_TYPES = {"auto", "page", "feed", "sitemap"}
-RULE_KEYS = {"aliases", "keys", "not_keys", "must_say", "selectors", "xpath", "regex", "attribute", "parser", "map", "from", "override", "template", "plural", "say", "later", "means"}
+RULE_KEYS = {"aliases", "keys", "not_keys", "must_say", "selectors", "xpath", "regex", "attribute", "parser", "map", "from", "override", "template", "plural", "say", "later", "means", "columns", "not_columns", "labels"}
 SOURCE_KEYS = {"url", "priority", "type", "fields", "item_selector", "include", "exclude"}
 _DURATION = re.compile(r"^(\d+)\s*(m|h|d)$")
 
@@ -137,6 +137,8 @@ def _schema_json(props, required, extra=None):
 
 
 class Profile:
+    settle = None          # settle(fields) puts right what was learned from corrections, in place, and returns the properties it changed
+
     def __init__(self, name, spec, schema, path=None):
         self.name, self.spec, self.schema, self.path = name, spec, schema, path
         self.version = spec["version"]

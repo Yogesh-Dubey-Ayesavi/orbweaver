@@ -426,12 +426,22 @@ class Semantics:
     def barred(self, prop, col):
         """The profile's `not_keys` rule this column out, by its last two steps ('organizer.url')."""
         parts = [p for p in re.split(r"[./]", re.sub(r"\[\]|#\d+", "", col)) if p][-2:]
-        must = (self.p.rules.get(prop) or {}).get("must_say")
+        rule = self.p.rules.get(prop) or {}
+        if col in rule.get("columns", ()):                  # learned from a person's corrections: before any rule about names
+            return False
+        if col in rule.get("not_columns", ()):
+            return True
+        must = rule.get("must_say")
         if must and col and not any(w in "".join(parts).lower().replace("_", "") for w in must):
             return True
         return bool(self.block[prop] & {t for p in parts for t in tokens(p.split(":")[-1])})
 
     def name_score(self, prop, col, label=None):
+        rule = self.p.rules.get(prop) or {}
+        if col in rule.get("columns", ()):
+            return 2.0
+        if col in rule.get("not_columns", ()):
+            return 0.0
         parts = [p for p in re.split(r"[./]", re.sub(r"\[\]|#\d+", "", col)) if p]
         last = tokens(parts[-1].split(":")[-1]) if parts else []
         if self.barred(prop, col) and not label:
@@ -479,6 +489,9 @@ class Semantics:
         if isinstance(v, bool):
             return None
         s = ", ".join(dict.fromkeys(str(x) for x in v if not isinstance(x, bool)))[:300] if isinstance(v, list) else N.clean(v)
+        told = transform == "told" or col in rule.get("columns", ()) or (col == prop and rule.get("labels"))      # a person says it stands here
+        if told and re.search(r"\w", s):
+            return s[:4000] if prop == "description" else s[:300]
         if not re.search(r"\w", s) or OPAQUE.match(s) or re.match(r"https?://\S+$", s) or re.match(r"^\d{4}-\d\d-\d\d", s):
             return None
         return s[:4000] if prop == "description" else s[:300]
@@ -531,7 +544,7 @@ def match_columns(rows, sem, ctx=None, base=None):
     _own_link(rows, cols, sem, out)
     _ranges(rows, sem, ctx, out)
     _min_max(rows, cols, sem, out)
-    return out
+    return {p: m for p, m in out.items() if m["col"] not in (sem.p.rules.get(p) or {}).get("not_columns", ())}
 
 
 def _by_meaning(rows, cols, labels, sem, ctx, out):

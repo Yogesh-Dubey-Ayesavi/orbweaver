@@ -996,9 +996,10 @@ def page_facts(s: Site, body, url):
     ctx = s.ctx(url)
     for prop, spec in s.p.schema.props.items():
         rule = s.p.rules.get(prop) or {}
-        if prop in fields or prop in (s.name, "url", "description") or spec.enum or not rule.get("aliases"):
+        learned = rule.get("labels")                          # where a person's corrections showed it to stand: surer than the markup
+        if (prop in fields and not learned) or (prop in (s.name, "url", "description") and not learned) or spec.enum or not (learned or rule.get("aliases")):
             continue
-        labels = [a.lower() for a in rule["aliases"]]
+        labels = [a.lower() for a in learned or rule["aliases"]]
         for i, line in enumerate(lines):
             head, colon, rest = line.partition(":")
             if colon and rest.strip() and len(head) <= 40 and head.lower().strip(" ?*") in labels:

@@ -30,9 +30,11 @@ def main(argv=None):
     p = add("records", "what was collected")
     p.add_argument("--format", choices=["json", "csv"], default="json"); p.add_argument("--limit", type=int); p.add_argument("--expired", action="store_true")
     add("held", "what was read and kept off the list, and why")
-    p = add("vote", "tell it what belongs and what does not")
-    p.add_argument("--up", action="append", default=[], metavar="LINK"); p.add_argument("--down", action="append", default=[], metavar="LINK")
-    for name in ("preview", "run", "vote"):
+    p = add("snapshot", "write records to a file, for you to correct")
+    p.add_argument("--limit", type=int, default=50); p.add_argument("--file", help="where to (default: <name>.snapshot.yaml beside the recipe)")
+    p = add("learn", "learn from the snapshot you corrected, or from examples you wrote")
+    p.add_argument("--file", help="where it is (default: <name>.snapshot.yaml beside the recipe)")
+    for name in ("preview", "run", "learn"):
         proxies.options(sub.choices[name])
     a = ap.parse_args(argv)
 
@@ -50,10 +52,13 @@ def main(argv=None):
                 sys.stdout.write(o.csv()) if a.format == "csv" else show(o.records(a.limit, include_expired=a.expired))
             elif a.cmd == "held":
                 show(o.held())
-            elif a.cmd == "vote":
-                show(o.vote(a.up, a.down))
+            elif a.cmd == "snapshot":
+                path = o.snapshot(a.file, a.limit)
+                print(f"wrote {path}\nCorrect what is wrong in it, then run: orbweaver learn {a.recipe}")
+            elif a.cmd == "learn":
+                show(o.learn(a.file))
     except recipes.RecipeError as e:
-        sys.exit("this recipe cannot be run:\n  " + "\n  ".join(e.problems))
+        sys.exit("this cannot be done:\n  " + "\n  ".join(e.problems))
     except proxies.ProxyError as e:
         sys.exit(str(e))
     return 0

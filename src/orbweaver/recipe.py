@@ -31,6 +31,8 @@ from jsonschema.exceptions import SchemaError
 from brabble.engine import proxy as proxies
 from brabble.engine.profile import ProfileError, build_profile
 
+from .lessons import Lessons
+
 KEYS = {"name", "find", "skip", "sources", "schema", "until", "same", "robots", "every", "new_per_run", "timezone", "proxy", "no_proxy"}
 TYPES = {"string", "number", "integer", "boolean", "array"}
 FORMATS = {"date", "date-time", "uri", "money"}                     # money is ours: "USD 12.50"; the others are JSON Schema's
@@ -38,7 +40,7 @@ ALSO, NOT = "x-also-called", "x-not"
 WORDS = {"type", "description", "enum", "format", "items", "title", "default", "examples", "example", "const", "pattern", "minLength", "maxLength",
          "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf", "minItems", "maxItems", "uniqueItems", "deprecated", "readOnly",
          "writeOnly", "nullable", "$comment", "$ref"}
-RESERVED = {"url", "registration_url", "registration_deadline", "deadline_kind", "date_status", "deadline_status", "edition"}      # the engine gives these a meaning
+RESERVED = {"url", "registration_url", "registration_deadline", "deadline_kind", "date_status", "deadline_status", "edition", "wanted"}      # these have a meaning already
 
 
 class RecipeError(ValueError):
@@ -229,9 +231,18 @@ def build(source, base=None):
         "crawl": {"respect_robots": r.get("robots", "follow") == "follow", "aim": r.get("new_per_run", 0), "repair": "now",
                   "give_up_after": 5, "proxy": r.get("proxy"), "no_proxy": r.get("no_proxy"), **({"default_timezone": r["timezone"]} if r.get("timezone") else {})},
     }
-    if r.get("skip"):
-        spec["kinds"] = {"field": None, "types": {"wanted": {"wanted": r["find"]}, "not_wanted": list(r["skip"])}, "examples": f"{r['name']}.votes.jsonl"}
+    learned = Lessons(base / f"{r['name']}.learned.json")
+    learned.into(rules)
+    judged = learned.judged(called)
+    skip = [*r.get("skip", []), *(e["text"] for e in judged if not e["wanted"])]
+    if skip:          # what was judged stands on both sides beside the descriptions: a record goes with what it is most like
+        like = {"wanted": r["find"], **{f"like {i}": e["text"] for i, e in enumerate(judged) if e["wanted"]}}
+        spec["kinds"] = {"field": None, "types": {"wanted": like, "not_wanted": skip}, "examples": judged}
     try:
-        return build_profile(spec, base, path=base / f"{r['name']}.yaml")
+        p = build_profile(spec, base, path=base / f"{r['name']}.yaml")
+        p.lessons = learned
+        if learned.records:
+            p.settle = lambda fields: learned.settle(p, fields)
+        return p
     except ProfileError as e:
         raise RecipeError([p.split(": ", 1)[-1] for p in e.problems]) from e

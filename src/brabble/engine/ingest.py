@@ -196,6 +196,10 @@ def rebuild_entity(conn, profile, entity_id, run_id, now, stats, created=False):
     for f, rule in profile.rules.items():       # another source knows it: it is not 'still to come'
         if rule.get("later") and canonical.get(f) not in (None, "", []):
             canonical.pop(rule["later"]["status"], None), prov.pop(rule["later"]["status"], None)
+    for f in profile.settle(canonical) if profile.settle else ():
+        prov.pop(f, None)
+        if f in canonical:
+            prov[f] = {"value": canonical[f], "method": "corrected"}
     admit.name_kind(profile, canonical)
     held = admit.judge(profile, canonical, live)
     published = not held and admit.sound(profile, canonical)
