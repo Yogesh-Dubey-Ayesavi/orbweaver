@@ -9,7 +9,7 @@
   <img src="https://img.shields.io/badge/LLM_calls-none-AFC0E6?style=flat-square&labelColor=16213A" alt="No LLM calls">
 </p>
 
-**Orbweaver is a Python crawler that turns web pages listing things (products, places, offers, events) into structured records.** You write a short YAML file that names the pages and describes the fields you want. Orbweaver finds the list on each page, follows it through all its pages, opens each item for missing details, and saves the results in a single file.
+**Orbweaver is a Python crawler that turns web pages listing things (products, places, offers, events) into structured records.** You write a short YAML file that names the pages and describes the fields you want. Orbweaver finds the list on each page, follows it through all its pages, opens each item for missing details, and saves the results in a single file. When something comes out wrong, you correct a few records and it [learns from them](#training-it-with-your-corrections).
 
 You don't write CSS selectors or a parser for each site. For example, this file is all it needs to collect the title, price and stock of 1,000 books from an online shop:
 
@@ -47,6 +47,7 @@ Each book comes back like this:
 - [Walk-through: your first crawl](#walk-through-your-first-crawl)
 - [How it works](#how-it-works)
 - [Recipe reference](#recipe-reference)
+- [Training it with your corrections](#training-it-with-your-corrections)
 - [Python reference](#python-reference)
 - [Command reference](#command-reference)
 - [Where records are saved](#where-records-are-saved)
@@ -162,6 +163,18 @@ with Orbweaver("recipes/books.yaml") as orb:
     for book in orb.records():
         print(book["title"], book["price"], book["url"])
 ```
+
+### Step 4. Correct what came out wrong
+
+If a value is wrong or missing, you can teach Orbweaver the right one:
+
+```bash
+orbweaver snapshot recipes/books.yaml   # writes books.snapshot.yaml: correct it in your editor
+orbweaver learn recipes/books.yaml      # learns from your corrections
+orbweaver run recipes/books.yaml        # uses what it learned
+```
+
+[Training it with your corrections](#training-it-with-your-corrections) shows this with a real example.
 
 ## How it works
 
@@ -285,40 +298,108 @@ Put this on the first line of a recipe. Editors with YAML language support, such
 # yaml-language-server: $schema=../src/orbweaver/recipe.schema.json
 ```
 
-## Correcting mistakes
+## Training it with your corrections
 
-When some values come out wrong, correct a few by hand and Orbweaver learns from them.
+A recipe starts with only your descriptions to go by. To improve it, correct some records by hand. Orbweaver learns from them and applies that to every record. Training runs on your own machine, usually with a few examples, and no LLM is involved.
 
-1. Write saved records to a file. This makes `books.snapshot.yaml` next to the recipe:
+### What it can learn
 
-   ```bash
-   orbweaver snapshot recipes/books.yaml
-   ```
+| You correct | It learns | Examples needed |
+| --- | --- | --- |
+| A value that is wrong or missing | Where on the site the right value stands. It reads that place from then on. | 1 works; 3 or more is safer |
+| A property with `enum`, such as fiction or nonfiction | Which choice fits, by comparing the meaning of a record with your examples | At least 3 each for two or more choices; often more |
+| A record you didn't ask for | To hold back records like it, even if the recipe has no `skip` | 1 or more |
 
-2. Open the file and correct it:
+### An example
 
-   | What is wrong | What to write |
-   | --- | --- |
-   | A value is wrong or missing | The right value |
-   | A value shouldn't be there | `null` |
-   | The record isn't what you asked for | `wanted: false` |
+This recipe asks the practice shop for two things it has trouble with. The shop labels its code "UPC", which the description doesn't mention, and it never says whether a book is fiction.
 
-   Anything you leave as it is counts as right. Delete the records, or single lines, that you didn't check.
+```yaml
+name: books
+find: Books for sale with their price.
+sources: [https://books.toscrape.com/]
+schema:
+  type: object
+  required: [title]
+  properties:
+    title: {type: string, description: The title of the book}
+    price: {type: string, format: money, description: What it costs}
+    code: {type: string, description: The number the shop files it under}
+    mood: {type: string, enum: [fiction, nonfiction], description: Whether the story is made up}
+```
 
-3. Learn from it, then collect again:
+**1. Take a snapshot.** After `orbweaver run books.yaml --new 30`, both properties are empty. This writes the saved records to `books.snapshot.yaml`, next to the recipe:
 
-   ```bash
-   orbweaver learn recipes/books.yaml
-   orbweaver run recipes/books.yaml
-   ```
+```bash
+orbweaver snapshot books.yaml
+```
 
-What is learned depends on the property:
+```yaml
+- url: https://books.toscrape.com/catalogue/wall-and-piece_971/index.html
+  wanted: true
+  title: Wall and Piece
+  price: GBP 44.18
+  code: null
+  mood: null
+```
 
-- **A value read from the page.** Orbweaver opens the source, finds where your value stands, and reads that place from then on. The next run reads the saved records again.
-- **A property with `enum`.** It is chosen by comparing each record with your examples. This needs at least 3 examples each of two or more choices, and is only used if at least 80% of your examples can be told from the others.
-- **An unwanted record.** Similar records are held back, even if the recipe has no `skip`.
+**2. Correct it** in any editor:
 
-`learn` prints how many values were right before and after, with a note where nothing could be learned. The lessons are kept in `books.learned.json`. Keep that file with the recipe; delete it to forget them.
+```yaml
+- url: https://books.toscrape.com/catalogue/wall-and-piece_971/index.html
+  wanted: true
+  title: Wall and Piece
+  price: GBP 44.18
+  code: ccd9ffa25efabdea
+  mood: nonfiction
+```
+
+| What is wrong | What to write |
+| --- | --- |
+| A value is wrong or missing | The right value |
+| A value shouldn't be there | `null` |
+| The record isn't what you asked for | `wanted: false` |
+
+Anything you leave as it is counts as right. **Delete the records, or single lines, that you didn't check.** Otherwise it learns that an empty value was correct.
+
+**3. Learn.**
+
+```bash
+orbweaver learn books.yaml
+```
+
+We corrected `code` on 4 books and `mood` on 18. This is the main part of what it printed:
+
+```json
+"code": {
+  "checked": 4,
+  "right_before": 0,
+  "right_after": 4,
+  "note": "now read from 'upc' on the record's page"
+},
+"mood": {
+  "checked": 18,
+  "right_before": 0,
+  "right_after": 0,
+  "note": "not learned: only 13 of 18 examples could be told from the others; more examples may help"
+}
+```
+
+**4. Run again.** The next run reads the saved records again from the new place. All 35 books then had a code, from 4 corrections.
+
+### How to read the result
+
+`right_after` is a test, not a promise. Each of your examples is judged using only the others, so it estimates how well unseen records will do.
+
+An `enum` is learned only if at least 80% of the examples pass that test. Above, 13 of 18 (72%) wasn't enough, so Orbweaver kept the 18 answers we gave and left the other books empty instead of guessing. In another trial with 24 examples, 20 passed (83%) and `mood` was learned. It had little more than the title to go on there. Properties that say more about an item, such as a description, give it more to compare.
+
+### Good to know
+
+- **Repeat it** whenever you see new mistakes. Each round adds to what was learned before. `snapshot` won't overwrite corrections you haven't learned from yet.
+- **What was learned** is in `books.learned.json`. Keep it in version control with the recipe, and anyone who has both files starts from the trained version. Delete it to forget everything.
+- **Your own corrections stand.** A corrected value is replaced only if the site later shows something new.
+- **You can train before the first run.** Write a file of examples in the same form as a snapshot and use `orbweaver learn books.yaml --file examples.yaml`.
+- **From Python**, call `orb.snapshot()` and, once the file is corrected, `orb.learn()`.
 
 ## Python reference
 
@@ -336,7 +417,7 @@ Orbweaver(recipe, database=None, proxy=None, no_proxy=None)
 | `csv()` | The saved records as CSV. | Text |
 | `held()` | Shows what was held back. | A list such as `[{"why": "no price", "count": 3, "examples": [...]}]` |
 | `snapshot(path=None, limit=50)` | Writes saved records to a YAML file for you to correct. | The file's path |
-| `learn(path=None)` | Learns from the corrected file; see [Correcting mistakes](#correcting-mistakes). | For each property: how many were `checked` and `corrected`, and how many were right before and after |
+| `learn(path=None)` | Learns from the corrected file; see [Training it with your corrections](#training-it-with-your-corrections). | For each property: how many were `checked` and `corrected`, and how many were right before and after |
 
 A mistake in the recipe raises `RecipeError`. Its `problems` list names every mistake at once. A proxy that can't be used raises `ProxyError`.
 
@@ -459,6 +540,8 @@ stock: {type: string, description: Whether it can be bought now, x-also-called: 
 
 Matching by description alone is deliberately careful. In a test on 40 column names from different kinds of site, it recognised 19 and got one wrong, so expect to use `x-also-called` for some fields.
 
+If you don't know what the site calls it, write the right value on a few records and let Orbweaver [find where it stands](#training-it-with-your-corrections).
+
 ### The preview says `empty`, `blocked` or `failed`
 
 - `empty`: no repeated list with your fields was found. Check that the address leads to the list itself, not to a home page. `--steps` shows what was tried.
@@ -467,7 +550,7 @@ Matching by description alone is deliberately careful. In a test on 40 column na
 
 ### Records I don't want are collected
 
-Describe them under `skip`. If some still get through, set `wanted: false` on a few of them in a snapshot and run `learn`; see [Correcting mistakes](#correcting-mistakes). Similar ones are then judged the same way.
+Describe them under `skip`. If some still get through, set `wanted: false` on a few of them in a snapshot and run `learn`; see [Training it with your corrections](#training-it-with-your-corrections). Similar ones are then judged the same way.
 
 <details>
 <summary>How accurate is this sorting?</summary>
