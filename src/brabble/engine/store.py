@@ -1,13 +1,14 @@
-"""PostgreSQL schema and small helpers. Relational columns carry identity and scheduling;
-JSONB carries the profile-specific record, evidence and provenance."""
+"""Where everything is kept: one SQLite file, or a PostgreSQL database when its address is given. The tables are the same.
+Relational columns carry identity and scheduling; JSON carries the profile-specific record, evidence and provenance."""
+import functools
 import os
 import queue
 import threading
 from contextlib import contextmanager
+from pathlib import Path
 
-import psycopg
-from psycopg.rows import dict_row
-from psycopg.types.json import Jsonb
+from ..config import load_env
+from . import sqlite
 
 DDL = """
 CREATE TABLE IF NOT EXISTS profiles(
@@ -87,14 +88,48 @@ def limits():
     return out
 
 
+def where(given=None, folder="."):
+    """The database to use: the one given, else DISCOVER_DATABASE_URL (also from .env), else a file in `folder`."""
+    load_env()
+    return str(given or os.environ.get("DISCOVER_DATABASE_URL") or Path(folder) / "orbweaver.db")
+
+
+def is_postgres(url):
+    return str(url).startswith(("postgresql://", "postgres://")) or "dbname=" in str(url)
+
+
+@functools.cache
+def _psycopg():
+    try:
+        import psycopg
+        import psycopg.rows
+        from psycopg.types.json import JsonbDumper
+    except ImportError as e:
+        raise RuntimeError('a PostgreSQL address was given, but its driver is not installed: python -m pip install -e ".[postgres]"') from e
+
+    class Dumper(JsonbDumper):
+        def dump(self, v):
+            return super().dump(v.obj)
+    psycopg.adapters.register_dumper(J, Dumper)
+    return psycopg
+
+
 class Store:
+    """`url`: the path of a SQLite file (made when it is not there), or postgresql://..."""
     def __init__(self, url):
-        self.url = url
+        self.url, self.postgres = str(url), is_postgres(url)
+        if not self.postgres:
+            self.url = self.url.removeprefix("sqlite:///")
+            if "://" in self.url:
+                raise ValueError("database: the path of a file, or an address starting with postgresql://")
         self._idle = queue.LifoQueue()
         self._slots = threading.BoundedSemaphore(int(os.environ.get("DISCOVER_DB_SAVERS", "8")))
 
     def connect(self):
-        return psycopg.connect(self.url, row_factory=dict_row, **limits())
+        if not self.postgres:
+            return sqlite.Connection(self.url)
+        pg = _psycopg()
+        return pg.connect(self.url, row_factory=pg.rows.dict_row, **limits())
 
     @contextmanager
     def tx(self):
@@ -122,12 +157,40 @@ class Store:
 
     def init(self):
         with self.connect() as conn:
-            conn.execute("SELECT pg_advisory_xact_lock(4242)")
-            conn.execute(DDL)
+            if self.postgres:
+                conn.execute("SELECT pg_advisory_xact_lock(4242)")
+                conn.execute(DDL)
+            else:
+                conn.create(DDL)
 
 
-def J(v):
-    return Jsonb(v)
+class J:
+    """A value to be stored as JSON."""
+    def __init__(self, obj):
+        self.obj = obj
+
+
+# ---- one at a time ----------------------------------------------------------------------------
+def turn(conn, key):
+    """Nobody else saves under `key` until this transaction ends."""
+    if isinstance(conn, sqlite.Connection):
+        conn.begin()
+    else:
+        conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (key,))
+
+
+def hold(conn, key):
+    """Hold `key` for as long as the connection lives; False when another one does."""
+    if isinstance(conn, sqlite.Connection):
+        return conn.alone(key)
+    return conn.execute("SELECT pg_try_advisory_lock(hashtext(%s)) AS got", (key,)).fetchone()["got"]
+
+
+def let_go(conn, key):
+    if isinstance(conn, sqlite.Connection):
+        conn.let_go(key)
+    elif not conn.closed and not conn.broken:
+        conn.execute("SELECT pg_advisory_unlock(hashtext(%s))", (key,))
 
 
 def register_profile(conn, profile):

@@ -13,7 +13,6 @@ dependencies = [
     "lxml>=5,<7",
     "PyYAML>=6",
     "jsonschema>=4.20",
-    "psycopg[binary]>=3.1",
     "dateparser>=1.2",
     "RapidFuzz>=3.6",
     "playwright>=1.66,<2",           # opens script-drawn pages; also run `playwright install --with-deps chromium`
@@ -23,6 +22,9 @@ dependencies = [
     "tokenizers>=0.20,<1",
     "en_core_web_sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl",
 ]
+
+[project.optional-dependencies]
+postgres = ["psycopg[binary]>=3.1"]      # to keep records on a PostgreSQL server instead of in a file
 
 [project.scripts]
 discover = "brabble.engine.cli:main"

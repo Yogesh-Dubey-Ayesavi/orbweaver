@@ -15,7 +15,7 @@ def show(v):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="orbweaver", description="Say what you want and where to look, get clean records back.")
-    ap.add_argument("--database", help="PostgreSQL address (default: DISCOVER_DATABASE_URL, else a local brabble_discover)")
+    ap.add_argument("--database", help="a SQLite file, or postgresql://... (default: DISCOVER_DATABASE_URL, else orbweaver.db beside the recipe)")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     def add(name, text):

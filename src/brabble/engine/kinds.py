@@ -131,10 +131,11 @@ class Kinds:
     def _model(self):
         with self._lock:
             if self._ready is None:
-                kept = MODEL / f"examples-{MARK}.npz"          # reading all examples takes most of a minute: only new ones are read
+                before, kept = [], MODEL / f"examples-{MARK}.npz"          # reading all examples takes most of a minute: only new ones are read
                 if kept.is_file():
                     with np.load(kept) as old:
-                        for k, p in zip(old["keys"].tolist(), old["points"]):
+                        before = old["keys"].tolist()                 # other recipes' examples are in it too: they stay
+                        for k, p in zip(before, old["points"]):
                             self._points.setdefault(k, p)
                 full = [e["text"] for e in self.examples]
                 texts, y = full + [t.split(". ")[0] for t in full], np.array([e["wanted"] for e in self.examples] * 2, dtype=bool)
@@ -143,7 +144,7 @@ class Kinds:
                 near, x = self.points(lines), self.points(texts) if texts else None
                 if fresh:
                     MODEL.mkdir(parents=True, exist_ok=True)
-                    keys = list(dict.fromkeys(map(self.key, lines + texts)))
+                    keys = list(dict.fromkeys([*before, *map(self.key, lines + texts)]))
                     part = kept.with_name(f"{kept.stem}-{threading.get_ident()}.part.npz")
                     np.savez(part, keys=np.array(keys), points=np.array([self._points[k] for k in keys]))
                     part.replace(kept)

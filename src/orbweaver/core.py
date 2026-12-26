@@ -1,16 +1,13 @@
 """The Python interface: one recipe, and what can be done with it."""
-import os
-
 from brabble.engine import admit, export, kinds, urls
 from brabble.engine import proxy as proxies
 from brabble.engine.crawler import Crawler
 from brabble.engine.learn import Harvest, Learner
 from brabble.engine.sites import Sites
-from brabble.engine.store import Store
+from brabble.engine.store import Store, where
 
 from . import recipe as recipes
 
-DATABASE = "postgresql:///brabble_discover"
 
 
 def _quiet(_):
@@ -18,7 +15,8 @@ def _quiet(_):
 
 
 class Orbweaver:
-    """`recipe` is a file, YAML text or a mapping. `database` is a PostgreSQL address; without one, DISCOVER_DATABASE_URL.
+    """`recipe` is a file, YAML text or a mapping. `database` is the path of a SQLite file, made when it is not there, or
+    postgresql://...; without one, DISCOVER_DATABASE_URL, else orbweaver.db beside the recipe.
     `preview` needs no database. `web` replaces the network, for tests.
     `proxy` is where requests go out: 'http://name:password@host:8080', 'socks5://host:1080', or False for straight. Without
     one, the recipe's `proxy:` holds, then ORBWEAVER_PROXY. Set `orb.proxy` at any time: the next call follows it."""
@@ -30,7 +28,7 @@ class Orbweaver:
             self.no_proxy = no_proxy
         self.name = self.profile.name
         self.fields = [k for k in self.profile.schema.props if k != "url"]
-        self._database = database or os.environ.get("DISCOVER_DATABASE_URL", DATABASE)
+        self._database = where(database, self.profile.path.parent)
         self._browser, self._browsers, self._out, self._given, self._db = browser, browsers, out or _quiet, web, None
 
     @property

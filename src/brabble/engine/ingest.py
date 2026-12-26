@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 from . import admit, match, signup
 from . import normalize as N
 from .extract import METHOD_RANK
-from .store import J
+from .store import J, turn
 
 
 def _ts(s):
@@ -97,7 +97,7 @@ def ingest(conn, profile, cand, *, url, doc_key, priority, lead_url, content_has
 
     `force_entity` attaches the observation to that entity without matching: used for an event's own page,
     which is known to describe the listing it was reached from."""
-    conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (f"discover:{profile.name}",))
+    turn(conn, f"discover:{profile.name}")
     errors = profile.schema.validate(cand.fields)
     stamp = now.isoformat()
     origin = origin or url      # a saved file has no URL; its name still says where a fact came from

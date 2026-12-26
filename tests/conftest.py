@@ -12,8 +12,8 @@ os.environ["ORBWEAVER_PROXY"] = "none"      # tests must not go through a develo
 
 @pytest.fixture(scope="session")
 def pg_admin():
-    from engine_support import postgres
-    with postgres() as url:
+    from engine_support import databases
+    with databases() as url:
         yield url
 
 

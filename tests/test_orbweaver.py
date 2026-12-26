@@ -4,7 +4,7 @@ import sys
 import textwrap
 
 import pytest
-from engine_support import FixtureFetcher, new_database, postgres
+from engine_support import FixtureFetcher, databases, new_database
 
 from brabble.engine import fetch
 from brabble.engine.crawler import Crawler
@@ -41,7 +41,7 @@ def web(cards):
 
 @pytest.fixture(scope="module")
 def admin():
-    with postgres() as url:
+    with databases() as url:
         yield url
 
 

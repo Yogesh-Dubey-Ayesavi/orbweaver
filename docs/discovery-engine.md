@@ -9,7 +9,7 @@ Code: `src/brabble/engine/`. Command: `discover`.
 ## Run it
 
     python -m pip install -e .                       # includes spaCy's small English model (CPU, offline)
-    createdb brabble_discover                       # or: export DISCOVER_DATABASE_URL=postgresql://user@host/db
+    export DISCOVER_DATABASE_URL=postgresql://user@host/db      # optional: without it, records go to data/orbweaver.db (SQLite)
     export AGENT_NAME=<a name that is yours>        # sent as "<name>/1.0 (personal event reader)"
 
     discover validate --all                         # profiles and schemas, no network
@@ -102,7 +102,7 @@ Tables: `profiles sources queue documents extractions entities observations obse
 
 ## Tests
 
-    python -m pytest tests/test_engine.py       # fixtures only, starts a private PostgreSQL (or set DISCOVER_TEST_DATABASE_URL)
+    python -m pytest tests/test_engine.py       # fixtures only, on SQLite; ORBWEAVER_TEST_DB=postgres for a private PostgreSQL
 
 Fixtures are saved pages in `tests/fixtures/engine/sites/` plus `labeled_pairs.json`. They prove behavior; they say nothing about whether a live site works today.
 
@@ -128,6 +128,7 @@ PDF documents (fetched, counted as unsupported); pages that need a browser to re
 | --- | --- | --- |
 | `--workers` | 32 for harvest and crawl | websites read side by side |
 | `--browsers` or `DISCOVER_BROWSERS` | half the cores, 1 to 3 | browsers open at once; each takes a few hundred MB |
+| `DISCOVER_DB_LOCK_TIMEOUT` | 600 | SQLite: seconds a save waits for its turn to write |
 | `DISCOVER_DB_SAVERS` | 8 | connections kept open for saving records |
 
 ## Proxies

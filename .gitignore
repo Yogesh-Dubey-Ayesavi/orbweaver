@@ -18,6 +18,10 @@ archive/monetzly-session/
 
 # The sentence model is fetched when first needed (src/brabble/engine/kinds.py)
 models/
+*.db
+*.db-wal
+*.db-shm
+*.lock
 .venv313/
 
 # Collected sheets hold strangers' contact details; old trials are kept on this machine only

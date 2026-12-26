@@ -16,7 +16,7 @@ from contextlib import contextmanager
 from datetime import timedelta
 
 from . import normalize as N
-from .store import J
+from .store import J, hold, let_go
 
 RESUME = timedelta(hours=12)
 
@@ -30,13 +30,12 @@ def alone(conn, profile, kind):
     """The lock belongs to the connection: a run that dies lets go of it by itself."""
     conn.autocommit = True                     # a transaction open for the whole run would hold everything else up
     key = f"discover-run:{profile.name}:{kind}"
-    if not conn.execute("SELECT pg_try_advisory_lock(hashtext(%s)) AS got", (key,)).fetchone()["got"]:
+    if not hold(conn, key):
         raise Busy(f"a {kind} of {profile.name} is already running")
     try:
         yield
     finally:
-        if not conn.closed and not conn.broken:
-            conn.execute("SELECT pg_advisory_unlock(hashtext(%s))", (key,))
+        let_go(conn, key)
 
 
 class Journal:

@@ -1,4 +1,4 @@
-"""Test helpers for the discovery engine: a throwaway PostgreSQL, a fixture web, a fake clock."""
+"""Test helpers for the discovery engine: throwaway databases, a fixture web, a fake clock."""
 import hashlib
 import os
 import shutil
@@ -8,8 +8,6 @@ import uuid
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-
-import psycopg
 
 from brabble.engine import urls
 from brabble.engine.fetch import FetchResult
@@ -29,8 +27,12 @@ def _pg_bin():
 
 
 @contextmanager
-def postgres():
-    """Yield an admin URL. Uses DISCOVER_TEST_DATABASE_URL if set, else a private cluster in a temp dir."""
+def databases():
+    """Where new_database makes them: a folder of SQLite files, or with ORBWEAVER_TEST_DB=postgres a server. Uses DISCOVER_TEST_DATABASE_URL if set, else a private cluster in a temp dir."""
+    if os.environ.get("ORBWEAVER_TEST_DB", "sqlite") != "postgres":
+        with tempfile.TemporaryDirectory(prefix="dbt") as folder:
+            yield folder
+        return
     if os.environ.get("DISCOVER_TEST_DATABASE_URL"):
         yield os.environ["DISCOVER_TEST_DATABASE_URL"]
         return
@@ -48,6 +50,9 @@ def postgres():
 
 def new_database(admin_url) -> str:
     name = "t_" + uuid.uuid4().hex[:10]
+    if not admin_url.startswith("postgres"):
+        return f"{admin_url}/{name}.db"
+    import psycopg
     with psycopg.connect(admin_url, autocommit=True) as c:
         c.execute(f'CREATE DATABASE "{name}"')
     return admin_url.replace("/postgres?", f"/{name}?") if "/postgres?" in admin_url else admin_url.rsplit("/", 1)[0] + "/" + name

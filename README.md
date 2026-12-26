@@ -4,12 +4,12 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/python-3.12_to_3.14-F2B441?style=flat-square&labelColor=16213A" alt="Python 3.12 to 3.14">
-  <img src="https://img.shields.io/badge/storage-PostgreSQL-5CC8B0?style=flat-square&labelColor=16213A" alt="Storage: PostgreSQL">
+  <img src="https://img.shields.io/badge/storage-SQLite_or_PostgreSQL-5CC8B0?style=flat-square&labelColor=16213A" alt="Storage: SQLite or PostgreSQL">
   <img src="https://img.shields.io/badge/use_it_from-Python_or_the_terminal-F26B5E?style=flat-square&labelColor=16213A" alt="Use it from Python or the terminal">
   <img src="https://img.shields.io/badge/LLM_calls-none-AFC0E6?style=flat-square&labelColor=16213A" alt="No LLM calls">
 </p>
 
-**Orbweaver is a Python crawler that turns web pages listing things (products, places, offers, events) into structured records.** You write a short YAML file that names the pages and describes the fields you want. Orbweaver finds the list on each page, follows it through all its pages, opens each item for missing details, and saves the results in PostgreSQL.
+**Orbweaver is a Python crawler that turns web pages listing things (products, places, offers, events) into structured records.** You write a short YAML file that names the pages and describes the fields you want. Orbweaver finds the list on each page, follows it through all its pages, opens each item for missing details, and saves the results in a single file.
 
 You don't write CSS selectors or a parser for each site. For example, this file is all it needs to collect the title, price and stock of 1,000 books from an online shop:
 
@@ -45,6 +45,7 @@ Each book comes back like this:
 - [Recipe reference](#recipe-reference)
 - [Python reference](#python-reference)
 - [Command reference](#command-reference)
+- [Where records are saved](#where-records-are-saved)
 - [Using a proxy](#using-a-proxy)
 - [Questions and problems](#questions-and-problems)
 - [Large crawls: engine profiles](#large-crawls-engine-profiles)
@@ -64,7 +65,7 @@ It works on pages that show **three or more similar items**, each with a name an
 
 ## Install
 
-You need Python 3.12, 3.13 or 3.14, and a running PostgreSQL server.
+You need Python 3.12, 3.13 or 3.14. There is no database server to install.
 
 **1. Get the code and its packages**
 
@@ -82,15 +83,7 @@ python -m pip install -e .
 playwright install chromium
 ```
 
-**3. Create the database** where records are saved
-
-```bash
-createdb brabble_discover
-```
-
-To use another database, set `DISCOVER_DATABASE_URL`, for example `postgresql://user@host/mydb`.
-
-**4. Name your crawler.** Sites see this name with every request.
+**3. Name your crawler.** Sites see this name with every request.
 
 ```bash
 cp .env.example .env
@@ -178,7 +171,7 @@ flowchart TD
     E -- no --> H[Held back, with the reason]
 ```
 
-1. **Learn the site.** The first time it sees a source, Orbweaver downloads the page and also opens it in a browser. It looks for repeated blocks in the HTML, lists inside the page's embedded data, and lists in the data calls the page makes. It picks the one that gives the most records with the most of your fields. Then it works out how to get the next page and remembers all of this in the database.
+1. **Learn the site.** The first time it sees a source, Orbweaver downloads the page and also opens it in a browser. It looks for repeated blocks in the HTML, lists inside the page's embedded data, and lists in the data calls the page makes. It picks the one that gives the most records with the most of your fields. Then it works out how to get the next page and remembers all of this.
 2. **Read the list.** Later runs use what was learned, usually without a browser. If the site has changed and the list is no longer there, it learns the site again.
 3. **Match your fields.** Each column on the site is compared with your field names and the names under `also`. What's left is compared with your description by meaning, so a column called "opening times" can fill a field described as "When it is open". If no field is clearly the closest, the value is left out.
 4. **Open each item.** If the list doesn't show all your fields, the item's own page is read for the rest.
@@ -259,7 +252,7 @@ If a sentence contains a comma and you use `{ }`, put it in quotes: `{is: "Its s
 Orbweaver(recipe, database=None, proxy=None, no_proxy=None)
 ```
 
-`recipe` is a path to a YAML file, YAML text, or a dict, so a program can build recipes itself. `database` is a PostgreSQL address; without it, `DISCOVER_DATABASE_URL` is used. `proxy` and `no_proxy` are explained under [Using a proxy](#using-a-proxy).
+`recipe` is a path to a YAML file, YAML text, or a dict, so a program can build recipes itself. `database` says where records are saved; see [Where records are saved](#where-records-are-saved). `proxy` and `no_proxy` are explained under [Using a proxy](#using-a-proxy).
 
 | Method | What it does | What it returns |
 | --- | --- | --- |
@@ -284,6 +277,29 @@ A mistake in the recipe raises `RecipeError`. Its `problems` list names every mi
 | `orbweaver vote FILE --up LINK --down LINK` | Marks records as wanted or unwanted |
 
 `preview`, `run` and `vote` also take `--proxy ADDRESS` and `--no-proxy HOSTS`.
+
+## Where records are saved
+
+In one SQLite file, `orbweaver.db`, next to your recipe. It is made on the first run and holds the records, what was learned about each site, and the place to continue from after a crash. All recipes in the same folder share it. To start over, delete it.
+
+To keep it somewhere else:
+
+```bash
+orbweaver --database ~/crawls/books.db run recipes/books.yaml
+```
+
+```python
+Orbweaver("recipes/books.yaml", database="crawls/books.db")
+```
+
+**PostgreSQL** is optional. Use it when several machines share the records, or when your app already reads from one:
+
+```bash
+python -m pip install -e ".[postgres]"
+export DISCOVER_DATABASE_URL=postgresql://user@host/mydb      # or put it in .env
+```
+
+Everything works the same on both. Records aren't copied from one to the other when you switch.
 
 ## Using a proxy
 
@@ -337,7 +353,7 @@ To use no proxy even though a later one is set, write `none`, or `proxy=False` i
 | `robots.txt` | yes |
 | The browser, with everything a page loads in it | yes |
 | The language model's download on the first crawl | yes |
-| Your PostgreSQL connection | no |
+| The connection to PostgreSQL, if you use it | no |
 | `pip install` and `playwright install` | no; set `HTTPS_PROXY` while you run those |
 
 ### Addresses it accepts
@@ -353,7 +369,7 @@ Hosts to reach directly go in `--no-proxy a.com,b.com`, `no_proxy`, `ORBWEAVER_N
 
 ### If the proxy doesn't work
 
-The proxy is tried before any site is read. If it doesn't answer or refuses the login, the run stops with a `ProxyError`. If it fails during a run, those requests fail; they are never sent directly instead. Passwords are left out of error messages and aren't saved in the database.
+The proxy is tried before any site is read. If it doesn't answer or refuses the login, the run stops with a `ProxyError`. If it fails during a run, those requests fail; they are never sent directly instead. Passwords are left out of error messages and aren't saved with your records.
 
 ## Questions and problems
 
@@ -433,7 +449,7 @@ Every setting is explained in the [engine documentation](docs/discovery-engine.m
 python -m pytest
 ```
 
-The tests run on saved pages and start their own temporary PostgreSQL, so they never touch your data.
+The tests run on saved pages and temporary databases, so they never touch your data. They use SQLite; run them with `ORBWEAVER_TEST_DB=postgres` to use a temporary PostgreSQL server instead.
 
 ```text
 src/orbweaver/         the part you use
@@ -457,7 +473,7 @@ docs/                  engine documentation
 tests/                 tests and the saved pages they read
 ```
 
-The repository holds only the crawler. What you collect goes to your PostgreSQL database. Git ignores exported `.csv` files in `data/`, the downloaded model in `models/`, and anything you put in `archive/`.
+The repository holds only the crawler. Git ignores the `.db` files with your records, exported `.csv` files in `data/`, the downloaded model in `models/`, and anything you put in `archive/`.
 
 The engine's package is called `brabble` because it was first built for the Brabble directory.
 

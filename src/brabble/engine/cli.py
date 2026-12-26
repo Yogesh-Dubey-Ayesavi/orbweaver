@@ -16,7 +16,6 @@
 """
 import argparse
 import json
-import os
 import sys
 from pathlib import Path
 
@@ -25,7 +24,6 @@ from . import proxy as proxies
 from .profile import ProfileError, load_profile
 
 PROFILES = ROOT / "profiles"
-DEFAULT_DB = "postgresql:///brabble_discover"
 
 
 def resolve_profiles(names, all_):
@@ -54,7 +52,7 @@ def resolve_profiles(names, all_):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="discover", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--database", default=os.environ.get("DISCOVER_DATABASE_URL", DEFAULT_DB), help="PostgreSQL URL")
+    ap.add_argument("--database", help="a SQLite file, or postgresql://... (default: DISCOVER_DATABASE_URL, else data/orbweaver.db)")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     def target(p, many=True):
@@ -141,7 +139,8 @@ def _run(args, profiles):
 
     from .run import Engine
     from .runs import Busy
-    engine = Engine(args.database)
+    from .store import where
+    engine = Engine(where(args.database, ROOT / "data"))
     if args.cmd == "run":
         engine.run(profiles, kind=args.kind, inputs=args.input, budget=args.budget)
     elif args.cmd in ("learn", "harvest", "seek", "crawl"):

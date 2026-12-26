@@ -8,7 +8,7 @@ import threading
 from pathlib import Path
 
 import pytest
-from engine_support import new_database, postgres
+from engine_support import databases, new_database
 
 from brabble.engine import cli, kinds
 from brabble.engine import proxy as ways
@@ -17,6 +17,7 @@ from brabble.engine.fetch import HttpFetcher
 from brabble.engine.profile import load_profile
 from brabble.engine.proxy import Proxy, ProxyError, resolve
 from brabble.engine.render import Renderer
+from brabble.engine.store import DDL
 from orbweaver import Orbweaver, RecipeError
 
 RECIPE = """
@@ -207,13 +208,14 @@ def test_it_can_be_changed_between_two_calls(server):
 
 def test_a_whole_run_keeps_the_password_out_of_the_database(server):
     p = server(login="me:hunter2")
-    with postgres() as admin:
+    with databases() as admin:
         db = new_database(admin)
         with Orbweaver(RECIPE, db, browser=False, proxy=f"http://me:hunter2@127.0.0.1:{p.port}") as o:
             assert o.run()["listed"] == 6
             with o._store().connect() as conn:
-                for t in [r["t"] for r in conn.execute("SELECT table_name AS t FROM information_schema.tables WHERE table_schema='public'")]:
-                    assert not conn.execute(f'SELECT 1 FROM "{t}" x WHERE x::text LIKE %s LIMIT 1', ("%hunter2%",)).fetchone(), t
+                for t in re.findall(r"CREATE TABLE IF NOT EXISTS (\w+)", DDL):
+                    assert "hunter2" not in repr(conn.execute(f"SELECT * FROM {t}").fetchall()), t
+                assert conn.execute("SELECT spec FROM profiles").fetchone()["spec"]
     assert "hunter2" not in repr(ways.of(o.profile)) + str(ways.of(o.profile)) + str(o.profile.spec)
 
 

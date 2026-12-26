@@ -2,13 +2,14 @@
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
 from brabble.engine.fetch import FetchResult, HostLimiter
 from brabble.engine.render import Visit
 from brabble.engine.crawler import BrowserPool, PageCache, Crawler
-from brabble.engine.store import Store
+from brabble.engine.store import J, Store, turn
 
 
 class FakeHttp:
@@ -150,3 +151,33 @@ def test_a_pause_grows_while_a_site_is_busy_and_eases_when_it_answers():
     assert "busy.example" not in lim._pause
     lim.answered("calm.example")
     assert not lim._pause
+
+
+def test_many_savers_all_get_their_turn_and_an_open_reading_blocks_none(tmp_path, monkeypatch):
+    monkeypatch.setenv("DISCOVER_DB_LOCK_TIMEOUT", "5")
+    store = Store(tmp_path / "x.db")
+    store.init()
+    now = datetime(2027, 1, 2, 3, 4, tzinfo=timezone(timedelta(hours=5, minutes=30)))
+
+    def save(i):
+        with store.tx() as tx:
+            turn(tx, "k")
+            e = tx.execute("INSERT INTO entities(profile, created_at) VALUES (%s,%s) RETURNING id", ("p", now)).fetchone()["id"]
+            tx.execute("UPDATE entities SET canonical=%s, blocks=%s, held=%s WHERE id=%s", (J({"name": f"100% {i}", "n": 1.5}), ["all", f"w{i}"], None if i % 2 else ["no x"], e))
+    with store.connect() as reading:
+        reading.execute("SELECT * FROM entities")
+        with ThreadPoolExecutor(32) as ex:
+            list(ex.map(save, range(300)))
+        find = lambda *w: reading.execute("SELECT * FROM entities WHERE blocks && %s", (list(w),)).fetchall()      # noqa: E731
+        assert len(find("all")) == 300 and len(find("w1", "w2", "nobody")) == 2
+        one = find("w4")[0]
+        assert one["canonical"] == {"name": "100% 4", "n": 1.5} and one["held"] == ["no x"] and one["published"] is False and one["created_at"] == now
+        reading.execute("UPDATE entities SET blocks=%s WHERE id=%s", (["other"], one["id"]))
+        assert find("w4") == [] and len(find("other")) == 1
+    store.close()
+    store.init()                                   # a second start finds everything in place
+
+
+def test_an_address_that_is_neither_is_refused():
+    with pytest.raises(ValueError, match="postgresql://"):
+        Store("mysql://host/x")
