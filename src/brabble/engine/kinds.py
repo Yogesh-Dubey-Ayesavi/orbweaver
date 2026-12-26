@@ -138,7 +138,7 @@ class Kinds:
                 texts, y = full + [t.split(". ")[0] for t in full], np.array([e["wanted"] for e in self.examples] * 2, dtype=bool)
                 lines = [*self.types["wanted"].values(), *self.types["not_wanted"]]      # names alone are examples too: a list often gives nothing else
                 fresh = any(self.key(t) not in self._points for t in lines + texts)
-                near, x = self.points(lines), self.points(texts)
+                near, x = self.points(lines), self.points(texts) if texts else None
                 if fresh:
                     MODEL.mkdir(parents=True, exist_ok=True)
                     keys = list(dict.fromkeys(map(self.key, lines + texts)))
@@ -146,7 +146,7 @@ class Kinds:
                     np.savez(part, keys=np.array(keys), points=np.array([self._points[k] for k in keys]))
                     part.replace(kept)
                 n = len(self.names)
-                self._ready = near[:n], near[n:], learn_side(x, y)
+                self._ready = near[:n], near[n:], learn_side(x, y) if y.any() and not y.all() else (None, None)
             return self._ready
 
     def weigh(self, texts):
@@ -154,6 +154,8 @@ class Kinds:
         want, dont, (mid, w) = self._model()
         p = self.points(texts)
         near = p @ want.T
+        if w is None:                    # nobody has judged anything yet: the descriptions alone decide
+            return [(self.names[int(a.argmax())], float(a.max() - b.max()), float(WEIGHT * (a.max() - b.max()))) for a, b in zip(near, p @ dont.T)]
         side = np.c_[(p - mid) * 20, np.ones(len(p))] @ w
         return [(self.names[int(a.argmax())], float(a.max() - b.max()), float(s + WEIGHT * (a.max() - b.max() - EVEN))) for a, b, s in zip(near, p @ dont.T, side)]
 
@@ -182,7 +184,7 @@ def teach(profile, judged):
     """Add what a person said of some records: [(fields, wanted)]. The latest word on a record counts.
     Returns how many were added or changed. The next run, and the next `audit`, judge by it."""
     path = profile.path.parent / profile.spec["kinds"]["examples"]
-    held = {e["text"]: e for e in (json.loads(ln) for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip())}
+    held = {e["text"]: e for e in _examples(path)}
     n = 0
     for fields, wanted in judged:
         t = text_of(fields, profile.name_field)
@@ -222,16 +224,22 @@ def of(profile):
     return profile._kinds
 
 
+def _examples(path):
+    return [json.loads(ln) for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip()] if path.is_file() else []
+
+
 def _files(spec, base):
-    types = yaml.safe_load((base / spec["types"]).read_text(encoding="utf-8"))
-    return types, [json.loads(ln) for ln in (base / spec["examples"]).read_text(encoding="utf-8").splitlines() if ln.strip()]
+    """`types` is a file or the descriptions themselves; the examples start empty where a profile brings none."""
+    types = spec["types"] if isinstance(spec["types"], dict) else yaml.safe_load((base / spec["types"]).read_text(encoding="utf-8"))
+    return types, _examples(base / spec["examples"])
 
 
 def problems(spec, props, base):
     """What is wrong with a profile's `kinds`."""
     if not isinstance(spec, dict) or set(spec) != {"field", "types", "examples"}:
         return ["kinds: needs field, types and examples, and nothing else"]
-    if spec["field"] not in props:
+    inline = isinstance(spec["types"], dict)
+    if spec["field"] not in props and not (inline and spec["field"] is None):
         return [f"kinds.field: '{spec['field']}' is not a property of the schema"]
     try:
         types, examples = _files(spec, Path(base))
@@ -241,6 +249,6 @@ def problems(spec, props, base):
     if not isinstance(types, dict) or not isinstance(types.get("wanted"), dict) or not types["wanted"] or not all(map(said, types["wanted"].values())) \
             or not isinstance(types.get("not_wanted"), list) or not types["not_wanted"] or not all(map(said, types["not_wanted"])):
         return [f"kinds.types: {spec['types']} needs wanted (name: sentence) and not_wanted (a list of sentences)"]
-    if len({bool(e.get("wanted")) for e in examples}) < 2:
+    if not inline and len({bool(e.get("wanted")) for e in examples}) < 2:
         return [f"kinds.examples: {spec['examples']} needs examples of both, wanted and not"]
     return []

@@ -11,6 +11,8 @@ import multiprocessing
 import os
 import re
 import signal
+import sys
+import threading
 import time
 from dataclasses import dataclass, field
 from urllib.parse import parse_qsl, urlsplit
@@ -95,7 +97,7 @@ class Renderer:
             mp = multiprocessing.get_context("spawn")
             self._conn, theirs = mp.Pipe()
             self._proc = mp.Process(target=_serve, args=(theirs, self.name, self.timeout), daemon=True)
-            self._proc.start()
+            _start(self._proc)
             theirs.close()
         try:
             self._conn.send((url, interact, settle))
@@ -106,6 +108,21 @@ class Renderer:
             why = "browser process ended"
         self._stop()
         return Visit(url, error=why)
+
+
+_STARTING = threading.Lock()
+
+
+def _start(proc):
+    """A new process reads the program's main file again, which would run a plain script a second time. It needs nothing of it."""
+    main = sys.modules["__main__"]
+    with _STARTING:
+        kept = {k: main.__dict__.pop(k) for k in ("__file__", "__spec__") if k in main.__dict__}
+        main.__spec__ = None
+        try:
+            proc.start()
+        finally:
+            main.__dict__.update(kept)
 
 
 def _serve(conn, name, timeout):

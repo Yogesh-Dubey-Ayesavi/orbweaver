@@ -397,7 +397,9 @@ class Extractor:
                         break
         if rule.get("map"):
             sel_texts = [t for t, _ in texts]
-            hay = from_texts + sel_texts + ([text] if text and not sel_texts else [])
+            hay = from_texts + sel_texts + ([text] if text and not sel_texts and not rule.get("means") else [])
+            if text and rule.get("means"):         # one word somewhere on a page proves nothing: only what stands beside the label
+                hay += [m[1] for a in rule.get("aliases") or [] for m in re.finditer(rf"(?im)^{re.escape(a)}\s*(?:[:：]|\n)\s*([^\n]{{1,80}})", text)]
             for h in hay:
                 for pattern, value in rule["map"].items():
                     if re.search(pattern, h or "", re.I):
@@ -410,6 +412,8 @@ class Extractor:
                 for m in re.finditer(rf"(?im)(?:^|[\s(,;])({re.escape(alias)})\b\s*(?:[:：=\-–—]|\bis\b|\bof\b|\bon\b)?\s*([^\n]{{1,160}})", text):
                     if parser_name == "text" and not re.match(r"\s*(?:[:：=\-–—]|\n|is\b|of\b|on\b)", text[m.end(1):m.end(1) + 12]):
                         continue      # the word in passing ('check dates and <label> there'), not a label with its value
+                    if parser_name == "text" and text[m.end(1):m.end(1) + 12].lstrip(" \t")[:1] == "\n" and text[text.rfind("\n", 0, m.start(1)) + 1:m.start(1)].strip():
+                        continue      # the last word of a line ('In stock') is not the label of the next one
                     if parser_name == "text" and not re.match(r"[\w(\"'₹$€£+]", m.group(2)):
                         continue
                     if parser_name == "integer" and not re.match(r"\W{0,3}\d{1,3}(?![\d,.]*\d|\s?[-–]?\s?(?:hours?|hrs?|days?|k|%)\b)", m.group(2)):

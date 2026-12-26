@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "brabble"
 version = "0.1.0"
-description = "Orbweaver: a crawler that learns how event sites work and keeps one clean, current directory of what is on"
+description = "Orbweaver: a general-purpose crawler tuned with one short YAML file"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
@@ -34,6 +34,7 @@ all = ["brabble[listing,nlp]"]
 [project.scripts]
 brabble = "brabble.cli:main"
 discover = "brabble.engine.cli:main"
+orbweaver = "orbweaver.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -1,0 +1,10 @@
+name: books
+find: Books for sale with their price.
+sources:
+  - https://books.toscrape.com/
+fields:
+  title: The title of the book
+  price: {is: What it costs, type: money}
+  stock: {is: Whether it can be bought now, also: [availability]}
+  reviews: {is: How many reviews it has, also: [number of reviews], type: number}
+need: [title, price]

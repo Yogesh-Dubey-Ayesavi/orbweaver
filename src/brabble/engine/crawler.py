@@ -23,7 +23,7 @@ from dataclasses import replace
 
 from . import urls
 from .fetch import FetchResult, HttpFetcher
-from .render import Renderer
+from .render import Renderer, Visit
 
 
 def default_browsers():
@@ -167,6 +167,9 @@ class Crawler:
         return self if self.browsers else None
 
     def visit(self, url, interact=True, settle=3500):
+        no = self.http.barred(url) if hasattr(self.http, "barred") else None
+        if no:
+            return Visit(url, blocked=no)
         self._count("visits")
         return self.browsers.visit(url, interact, settle)
 

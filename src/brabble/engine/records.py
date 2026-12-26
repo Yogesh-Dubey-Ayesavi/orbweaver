@@ -10,6 +10,7 @@ import html as _html
 import json
 import re
 import statistics
+import threading
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -225,7 +226,9 @@ def element_row(el, base):
         for attr in ("datetime", "content", "title", "aria-label"):
             if e.get(attr) and (attr in ("datetime", "content") or not (e.text_content() or "").strip()):
                 put(f"{here}@{attr}", N.clean(e.get(attr)))
-        own = N.clean(e.text or "")
+        own, full = N.clean(e.text or ""), N.clean(e.get("title") or "")
+        if own.endswith(("...", "…")) and len(full) > len(own) - 3 and full.startswith(own.rstrip(".… ")):
+            own = full                       # cut short to fit the card; the whole of it is in the tooltip
         if own:
             put(here, own[:600])
         for ch in e:
@@ -274,7 +277,7 @@ def _xp(el):
     """A path to a container that survives small layout changes: its id, else tag and class per level."""
     parts = []
     while el is not None and isinstance(el.tag, str) and el.tag not in ("html",):
-        if el.get("id") and not re.search(r"\d{3,}", el.get("id")):
+        if el.get("id") and not re.search(r"\d{3,}|[-_]\d+$", el.get("id")):      # row-1, row-2: parts of one grid
             parts.append(f"//*[@id={json.dumps(el.get('id'))}]")
             return "/".join([parts[-1]] + parts[-2::-1]) if len(parts) > 1 else parts[0]
         parts.append(f"{_sig(el)}")
@@ -388,6 +391,10 @@ def _labels(rows):
     return out
 
 
+CLOSE, CLEARLY = 0.70, 0.04      # measured on 62 names sites use: 19 of 40 told, one wrong
+_MEANING = threading.Lock()
+
+
 class Semantics:
     """The profile's vocabulary: for each schema property, the words it goes by and the shape of its values."""
     def __init__(self, profile):
@@ -397,6 +404,24 @@ class Semantics:
             words = [] if spec.stated else [prop] + list(rule.get("keys") or []) + list(rule.get("aliases") or [])
             self.hints[prop] = [tokens(w) for w in words]
             self.block[prop] = {t for w in rule.get("not_keys") or [] for t in tokens(w)}
+        self.means = {p: f"{p.replace('_', ' ')}: {r['means']}" for p, r in profile.rules.items() if r.get("means") and p != profile.name_field}
+        self._seen = {}
+
+    def guess(self, names):
+        """{name a site gives a fact: the property described that way}, told by meaning; only where one property is
+        clearly closest. A name that fits nothing well is left out: no value is better than the wrong one."""
+        todo = [n for n in dict.fromkeys(names) if n and n not in self._seen] if self.means else []
+        if todo:
+            from .kinds import Reader
+            with _MEANING:
+                props = list(self.means)
+                if not hasattr(self, "_at"):
+                    self._at = Reader.get().points(list(self.means.values()))
+                for n, near in zip(todo, Reader.get().points(todo) @ self._at.T):
+                    order = near.argsort()[::-1]
+                    sure = near[order[0]] >= CLOSE and (len(order) < 2 or near[order[0]] - near[order[1]] >= CLEARLY)
+                    self._seen[n] = props[order[0]] if sure else None
+        return {n: self._seen[n] for n in names if self._seen.get(n)}
 
     def barred(self, prop, col):
         """The profile's `not_keys` rule this column out, by its last two steps ('organizer.url')."""
@@ -501,11 +526,31 @@ def match_columns(rows, sem, ctx=None, base=None):
             continue
         out[prop] = {"col": col, "score": round(s, 3), "transform": None}
         used[col] = prop
+    _by_meaning(rows, cols, labels, sem, ctx, out)
     _shape_only(rows, cols, labels, sem, ctx, out)
     _own_link(rows, cols, sem, out)
     _ranges(rows, sem, ctx, out)
     _min_max(rows, cols, sem, out)
     return out
+
+
+def _by_meaning(rows, cols, labels, sem, ctx, out):
+    """Columns whose names share no word with a property, but mean what its description says."""
+    if not set(sem.means) - set(out):
+        return
+    used, called = {m["col"] for m in out.values()}, {}
+    for c in cols:
+        parts = [p for p in re.split(r"[./]", re.sub(r"\[\]|#\d+", "", c)) if p]
+        last = [t for p in parts[-2:] for t in tokens(p.split(":")[-1]) if t not in FILLER]
+        if c not in used and cols[c] >= 0.2 * len(rows):
+            called[c] = labels.get(c) or " ".join(last)
+    is_what = sem.guess([w.lower().strip(" :") for w in called.values()])
+    for c, w in sorted(called.items(), key=lambda x: (-cols[x[0]], len(x[0]))):
+        prop = is_what.get(w.lower().strip(" :"))
+        if prop and prop not in out and not sem.barred(prop, c):
+            ts, _ = sem.type_score(prop, c, [r[c] for r in rows if c in r], ctx)
+            if ts >= 0.6:
+                out[prop] = {"col": c, "score": 0.6, "transform": None}
 
 
 def _shape_only(rows, cols, labels, sem, ctx, out):

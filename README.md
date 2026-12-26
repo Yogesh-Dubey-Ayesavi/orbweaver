@@ -1,35 +1,47 @@
 <p align="center">
-  <img src="docs/assets/banner.svg" alt="Orbweaver. Spins a web. Catches events." width="100%">
+  <img src="docs/assets/banner.svg" alt="Orbweaver. Spins a web. Catches what you ask for." width="100%">
 </p>
 
 <p align="center">
-  <b>A crawler that works out how an event site is built, then keeps one clean, current directory of what's on.</b>
+  <b>A general-purpose crawler you tune with one short YAML file.</b><br>
+  Say what you want and where to look. Get clean, structured records back.
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/python-3.12_to_3.14-F2B441?style=flat-square&labelColor=16213A" alt="Python 3.12 to 3.14">
   <img src="https://img.shields.io/badge/storage-PostgreSQL-5CC8B0?style=flat-square&labelColor=16213A" alt="Storage: PostgreSQL">
-  <img src="https://img.shields.io/badge/data-schema.org_Event-F26B5E?style=flat-square&labelColor=16213A" alt="Data: schema.org Event">
+  <img src="https://img.shields.io/badge/API-Python-F26B5E?style=flat-square&labelColor=16213A" alt="API: Python">
   <img src="https://img.shields.io/badge/LLM_calls-none-AFC0E6?style=flat-square&labelColor=16213A" alt="No LLM calls">
 </p>
 
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
+  <a href="#write-a-recipe">Write a recipe</a> ·
+  <a href="#use-it-from-python">Python</a> ·
   <a href="#how-it-works">How it works</a> ·
-  <a href="#everyday-commands">Commands</a> ·
-  <a href="#make-it-yours">Make it yours</a> ·
-  <a href="#crawl-responsibly">Crawl responsibly</a> ·
-  <a href="docs/discovery-engine.md">Engine docs</a>
+  <a href="#crawl-responsibly">Crawl responsibly</a>
 </p>
 
 ---
 
-Meetups, summits and hackathons are scattered across dozens of sites. Each site has its own layout, many list the same event, and some never say when registration closes.
+Offers, places, events, products: the web is full of lists, and every site lays them out differently. Orbweaver works out each layout by itself, so you describe the records you want and never write a parser.
 
-Give Orbweaver a web address. It finds where the site keeps its list, reads every event, merges the repeats and holds back anything it can't back up. You don't write a parser for each site.
+This is a complete recipe:
+
+```yaml
+name: books
+find: Books for sale with their price.
+sources:
+  - https://books.toscrape.com/
+fields:
+  title: The title of the book
+  price: {is: What it costs, type: money}
+  stock: {is: Whether it can be bought now, also: [availability]}
+need: [title, price]
+```
 
 <p align="center">
-  <img src="docs/assets/terminal.svg" alt="Orbweaver learns luma.com/bengaluru in 15 seconds, then saves 8 new events in 6 seconds" width="92%">
+  <img src="docs/assets/terminal.svg" alt="Orbweaver learns a book shop in 25 seconds, finds its 1000 books on 50 pages and saves the 30 asked for" width="92%">
 </p>
 <p align="center"><sub>Output from a real run on 26 December 2026, trimmed to fit.</sub></p>
 
@@ -37,35 +49,16 @@ Give Orbweaver a web address. It finds where the site keeps its list, reads ever
 
 | What it does | How |
 | --- | --- |
-| **Learns each site once** | It opens a site in a browser, finds the list or data call behind the page, and remembers it. Later runs rarely need the browser. |
-| **Sorts by meaning** | You describe the events you want in plain English. A 67 MB model on your own machine compares each event with your descriptions. |
-| **Improves with your votes** | Mark an event up or down, and the next run judges similar events by it. |
-| **Doesn't guess** | "Dates to be announced" is saved as *not announced*. A missing required fact keeps the event out of the directory. |
-| **Merges repeats** | The same event on several sites becomes one record, and every source stays traceable. Merges can be undone. |
+| **Learns each site once** | It opens a site in a browser, finds the list or data call behind the page, works out the paging, and remembers it. |
+| **Reads your descriptions** | A field called "opening times" on a site can fill the `hours` you described as "When it is open". A 67 MB model on your own machine does the matching. |
+| **Doesn't guess** | A value it isn't sure of is left empty. A record without the facts you need is held back, with the reason. |
+| **Learns from votes** | Mark records as wanted or not, and everything is judged again by them. |
+| **Merges repeats** | The same thing on several pages becomes one record that keeps all its sources. |
 | **Survives crashes** | Each record is saved as it's read. Restart within 12 hours and the run continues where it stopped. |
-
-## How it works
-
-```mermaid
-flowchart LR
-    A([Site address]) --> B[Learn<br/>find the list]
-    B --> C[Harvest<br/>read each event]
-    C --> D{One of the<br/>kinds you want?}
-    D -- no --> X[Held back<br/>with the reason]
-    D -- yes --> E[Merge<br/>repeats]
-    E --> F{Key facts<br/>present?}
-    F -- no --> X
-    F -- yes --> G([Directory<br/>JSON · CSV · ICS])
-    X -. your votes .-> D
-```
-
-Held events stay in the database and are judged again after each harvest, so a fact that turns up later can let them in.
 
 ## Quick start
 
 You need **Python 3.12 to 3.14** and a running **PostgreSQL**.
-
-**1. Install**
 
 ```bash
 git clone https://github.com/Yogesh-Dubey-Ayesavi/orbweaver.git
@@ -73,47 +66,99 @@ cd orbweaver
 python3.13 -m venv .venv && source .venv/bin/activate
 python -m pip install -e ".[all]"
 playwright install chromium
-```
 
-**2. Set up**
-
-```bash
 createdb brabble_discover
 cp .env.example .env        # then set AGENT_NAME to a name of your own
-discover validate --all     # checks every profile without touching the network
 ```
 
-**3. Catch some events**
+Now try a recipe. `preview` reads one source, shows what it finds and saves nothing:
 
 ```bash
-discover learn   --profile public_events https://luma.com/bengaluru
-discover harvest --profile public_events --new 20
-discover export  --profile public_events --format csv --out events.csv
+orbweaver preview recipes/books.yaml
+orbweaver run     recipes/books.yaml --new 30
+orbweaver records recipes/books.yaml --format csv > books.csv
 ```
 
-The sentence model downloads once, the first time it's needed. After that it works offline.
+The model downloads once, the first time it's needed. After that it works offline.
+
+## Write a recipe
+
+Start from [`recipes/books.yaml`](recipes/books.yaml) or [`recipes/places.yaml`](recipes/places.yaml), and use `preview` until the fields look right.
+
+| Setting | Needed | What it says |
+| --- | :---: | --- |
+| `name` | yes | What the recipe is called |
+| `find` | yes | What you're looking for, in a sentence |
+| `sources` | yes | Pages that list it |
+| `fields` | yes | What to take from each record. One must be `name` or `title`. The link is always included, as `url`. |
+| `need` | | Fields a record can't do without |
+| `until` | | A date field. Once it has passed, the record leaves the list. |
+| `skip` | | Unwanted things that appear in the same lists. Turns on sorting by meaning, and votes. |
+| `same` | | Fields that together mean two records are the same thing, such as `[name, city]` |
+| `new_per_run` | | Stop after about this many new records |
+| `timezone` | | For sites that give times without one, such as `Asia/Kolkata` |
+| `robots` | | `follow` (default) or `ignore` |
+
+A field is a sentence, or a few settings:
+
+```yaml
+fields:
+  name: What is being offered
+  saving: {is: How much is taken off, also: [discount, you save]}    # other names sites use for it
+  price: {is: What it costs, type: money, not: [shipping]}           # names that are never it
+  level: {is: Who it is for, one_of: [student, teacher]}
+  ends: {is: The last day to claim it, type: date}
+```
+
+Types are `text`, `number`, `money`, `date`, `time`, `link`, `yes_no` and `list`.
 
 > [!TIP]
-> On a laptop with 8 GB of memory, start with `--workers 2 --browsers 1` when learning many sites. Each browser takes a few hundred MB.
+> If a field stays empty, add the site's own word for it to `also`. Descriptions alone match many names, but not all. Put quotes around a sentence that contains a comma.
 
-## Everyday commands
+## Use it from Python
 
-| I want to… | Run |
+```python
+from orbweaver import Orbweaver
+
+with Orbweaver("recipes/books.yaml") as orb:
+    print(orb.preview()["records"])      # try it, nothing is saved
+    orb.run(new=30)                      # learn the sources, then collect
+    for book in orb.records():
+        print(book["title"], book["price"], book["url"])
+    print(orb.held())                    # what was kept off the list, and why
+```
+
+A recipe can also be passed as YAML text or a dict, so your program can build one itself.
+
+| Call | What you get |
 | --- | --- |
-| Learn every site a profile lists | `discover learn --profile public_events --from-profile` |
-| Collect what's new | `discover harvest --profile public_events` |
-| Stop after about 50 new events | `discover harvest --profile public_events --new 50` |
-| Walk whole sites, beyond their lists | `discover crawl --profile hackathons` |
-| See why something was held back | `discover audit --profile public_events` |
-| Teach it what belongs | `discover teach --profile public_events --up LINK --down LINK` |
-| See which facts each site gives | `discover coverage --profile public_events` |
-| Put events in a calendar | `discover export --profile public_events --format ics --out events.ics` |
+| `preview(source=None, limit=5)` | What one source gives, how full each field is, and how the site was read. Saves nothing and needs no database. |
+| `run(new=None, relearn=False)` | Learns new sources and collects. Returns the counts, and any source that gave nothing. |
+| `records(limit=None, offset=0)` | Your records as a list of dicts, newest first |
+| `csv()` | The same, as CSV text |
+| `held()` | What was kept off the list, by reason |
+| `vote(up=[...], down=[...])` | Links that belong and links that don't. Needs `skip` in the recipe. |
 
-`discover --help` lists the rest.
+A recipe with mistakes raises `RecipeError`, and its `problems` list names all of them. The `orbweaver` command offers the same calls.
 
-## Make it yours
+## How it works
 
-What Orbweaver looks for is set in a **profile**, a YAML file, not in code.
+```mermaid
+flowchart TD
+    A([Your recipe]) --> B[Learn each source: find its list and its next page]
+    B --> C[Read each record, and its own page for what the list leaves out]
+    C --> D{Wanted, and complete enough?}
+    D -- yes --> E[Merge repeats] --> F([Records: Python, JSON, CSV])
+    D -- no --> G[Held back, with the reason]
+```
+
+Held records are judged again after each run, so a fact that turns up later can let them in.
+
+**What it can't do yet:** read pages behind a login, PDFs or images. A record that disappears from its site stays in your list unless `until` ends it.
+
+## Bigger setups
+
+A recipe is a short form of the engine's **profile**, which has many more settings. These profiles power the [Brabble](https://brabble.ai) directory and are good examples of what it can grow into:
 
 | Profile | Looks for | Sources listed |
 | --- | --- | ---: |
@@ -121,24 +166,21 @@ What Orbweaver looks for is set in a **profile**, a YAML file, not in code.
 | [`hackathons`](profiles/hackathons.yaml) | Hackathons, with deadlines, rounds and prizes | 50 |
 | [`competitions`](profiles/competitions.yaml) | Student competitions and quizzes | 7 |
 | [`jobs`](profiles/jobs.yaml) | Job postings (early) | 2 |
-| [`grants`](profiles/grants.yaml) | An example built on a custom JSON Schema | – |
 
-To want something new, describe it in [`event_types.yaml`](profiles/kinds/event_types.yaml):
-
-```yaml
-wanted:
-  Founders' Meetups: A meetup where startup founders meet each other.
-  Climate Hack Nights: An evening where people build climate projects together.
+```bash
+discover learn   --profile public_events https://luma.com/bengaluru
+discover harvest --profile public_events --new 20
+discover export  --profile public_events --format ics --out events.ics
 ```
 
-To add a whole new category, follow [Add another category](docs/discovery-engine.md#add-another-category-configuration-only).
+`discover --help` lists the rest, and the [engine docs](docs/discovery-engine.md) cover every setting.
 
 <details>
 <summary><b>How accurate is the sorting?</b></summary>
 
 <br>
 
-Measured on 557 hand-labelled events, each judged by a version that hadn't seen its label:
+Measured on the events profile, with 557 hand-labelled events, each judged by a version that hadn't seen its label:
 
 | | Result |
 | --- | ---: |
@@ -147,6 +189,8 @@ Measured on 557 hand-labelled events, each judged by a version that hadn't seen 
 | Unwanted events let in | 18 of 363 |
 
 The yes-or-no answer is more reliable than the exact kind: an AI meetup may be filed under "AI Learning Sessions".
+
+A new recipe starts with only your descriptions, so expect less until you have voted on some records.
 
 </details>
 
@@ -159,7 +203,7 @@ The yes-or-no answer is more reliable than the exact kind: an AI meetup may be f
 | --- | --- | --- |
 | `AGENT_NAME` | none, required | The name the crawler gives to sites. Names of well-known bots are refused. |
 | `DISCOVER_DATABASE_URL` | `postgresql:///brabble_discover` | Where records are kept. Set it in the shell. |
-| `DISCOVER_BROWSERS` | half the cores, 1 to 3 | Browsers open at once |
+| `DISCOVER_BROWSERS` | half the cores, 1 to 3 | Browsers open at once for `discover`. `orbweaver` uses one. |
 | `DISCOVER_DB_SAVERS` | 8 | Connections used for saving |
 
 </details>
@@ -170,23 +214,25 @@ The yes-or-no answer is more reliable than the exact kind: an AI meetup may be f
 <br>
 
 ```text
-src/brabble/engine/    the crawler
-  crawler.py           the one way pages are read: requests, shared browsers, page cache
+src/orbweaver/         what you use
+  recipe.py            the YAML format
+  core.py              the Python interface
+  cli.py               the orbweaver command
+src/brabble/engine/    what does the work
+  crawler.py           how pages are read: requests, shared browsers, page cache
   learn.py             works out how a site serves its list
-  sites.py             harvests every learned site
-  explore.py           walks whole sites from sitemaps and links
-  extract.py           turns a page into fields
-  facts.py             fills gaps, and tells "not announced" from "not stated"
+  records.py           finds repeated records and what each column means
+  sites.py             collects from every learned site
   kinds.py             sorts by meaning, learns from votes
-  match.py             decides when two records are one event
+  match.py             decides when two records are one thing
   admit.py             decides what may be listed
   runs.py              resumes a run that was cut off
-profiles/              what to look for, and where
+recipes/               short recipes to start from
+profiles/              full engine profiles
 tests/                 offline tests on saved pages
-docs/                  the engine in depth
 ```
 
-The Python package is named `brabble`, after the directory it was built for. Its older collectors (`brabble --help`) read saved posts, emails and feeds.
+The engine lives in a package named `brabble`, after the directory it was built for.
 
 </details>
 
@@ -201,11 +247,11 @@ The tests use saved pages and start their own private PostgreSQL, so your data i
 ## Crawl responsibly
 
 - **You choose the sites.** Check each site's terms before you crawl it, and before you republish what you collect.
-- **`robots.txt` is not checked by default.** Set `crawl.respect_robots: true` in a profile to follow it. Do this before running Orbweaver on a server or a schedule.
-- **It uses its own name.** Learning and harvesting send one request at a time to each site.
-- **Listings can contain personal details.** Collected sheets and databases are kept out of git. Keep them private.
-- **Sites make mistakes.** Confirm dates, prizes and eligibility with the organiser before relying on them.
+- **Recipes follow `robots.txt`.** The profiles in `profiles/` don't: set `crawl.respect_robots: true` in one before running it on a server or a schedule.
+- **It uses its own name**, and learning and collecting send one request at a time to each site.
+- **Pages can contain personal details.** Collected data is kept out of git. Keep it private.
+- **Sites make mistakes.** Confirm prices, dates and terms at the source before relying on them.
 
 ## Credits
 
-Built for the [Brabble](https://brabble.ai) directory. The `robots.txt` parser and the older collectors’ event reader come from [Mapsee](https://github.com/tophe112-source/mapsee-aggregator) (MIT). Sorting uses [bge-small-en-v1.5](https://huggingface.co/BAAI/bge-small-en-v1.5), and dates are read with [spaCy](https://spacy.io).
+The `robots.txt` parser and the older collectors’ event reader come from [Mapsee](https://github.com/tophe112-source/mapsee-aggregator) (MIT). Matching and sorting use [bge-small-en-v1.5](https://huggingface.co/BAAI/bge-small-en-v1.5), and dates are read with [spaCy](https://spacy.io).

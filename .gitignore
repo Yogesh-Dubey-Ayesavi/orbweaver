@@ -24,3 +24,6 @@ models/
 data/*.csv
 archive/
 *.egg-info/
+
+# Votes on what a recipe collected
+recipes/*.votes.jsonl

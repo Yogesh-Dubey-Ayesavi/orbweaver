@@ -172,11 +172,14 @@ class HttpFetcher:
         verdict = r.check(url)
         return verdict.get("allowed") is True
 
+    def barred(self, url):
+        """Why this address is not to be asked for at all, or None."""
+        return "robots" if self.respect_robots and not self._robots_allows(url) else None
+
     def fetch(self, url, etag=None, last_modified=None) -> FetchResult:
         t0 = time.monotonic()
-        res = FetchResult(url=url)
-        if self.respect_robots and not self._robots_allows(url):
-            res.blocked = "robots"
+        res = FetchResult(url=url, blocked=self.barred(url))
+        if res.blocked:
             return res
         headers = {k: v for k, v in (("If-None-Match", etag), ("If-Modified-Since", last_modified)) if v}
         current, hops = url, 0
@@ -216,7 +219,9 @@ class HttpFetcher:
 
     def request(self, method, url, body=None, headers=None) -> FetchResult:
         """One data request (GET or POST) as a page's own script makes it. Same limits and identity as fetch()."""
-        t0, res = time.monotonic(), FetchResult(url=url)
+        t0, res = time.monotonic(), FetchResult(url=url, blocked=self.barred(url))
+        if res.blocked:
+            return res
         head = {"Accept": "application/json, text/plain, */*", **(headers or {})}
         try:
             for attempt in range(self.retries + 1):

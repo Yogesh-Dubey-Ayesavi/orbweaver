@@ -1,5 +1,7 @@
 # Discovery engine
 
+For most uses a [recipe](../README.md#write-a-recipe) is enough; this page is about the full profiles underneath.
+
 One engine finds opportunities from many sources, merges the duplicates and keeps the records current. What it collects is decided by a versioned YAML **profile**, not by code. `profiles/hackathons.yaml` and `profiles/jobs.yaml` run on the same engine, and `profiles/grants.yaml` runs from a custom JSON Schema and a saved announcement.
 
 Code: `src/brabble/engine/`. Command: `discover` (or `brabble discover`).
@@ -79,11 +81,11 @@ Repeats: one name with the same first or last day and no contradiction about the
     fields: {prop: {aliases, selectors, xpath, regex, attribute, parser, map, from, template, override}}
     deduplication: {strong_keys, compare, conflicts, thresholds, min_fields, date_window_days, date_veto_days, veto_fields, name_field}
     schedule: {discover_every, refresh_every}
-    expiration: {field, grace_days}
+    expiration: {field, grace_days, undated}     # undated: keep = records need no date; only a passed `field` ends them
     admission: {strict, must_have, one_of, important, min_important, block, max_ahead}
     crawl: {min_delay, timeout, retries, workers, reuse_seconds, respect_robots, default_timezone, timezone_abbreviations}
 
-Rules fill what structured data left empty (`override: true` replaces it). Aliases are text labels and also JSON keys. `from` reads another field, `template` builds a value from a JSON item's keys (`https://{slug}.example/`), `map` turns text into an enum value. A **source** can replace any rule, give its own `include`/`exclude`, and name an `item_selector` when a listing is a page of cards. Parsers (a fixed list, never code): `text list datetime date date_start date_end number integer money boolean url`.
+Rules fill what structured data left empty (`override: true` replaces it). Aliases are text labels and also JSON keys. `means` is a sentence saying what the field is: names a site uses that match nothing else are compared with it by meaning. `from` reads another field, `template` builds a value from a JSON item's keys (`https://{slug}.example/`), `map` turns text into an enum value. A **source** can replace any rule, give its own `include`/`exclude`, and name an `item_selector` when a listing is a page of cards. Parsers (a fixed list, never code): `text list datetime date date_start date_end number integer money boolean url`.
 
 Matching: strong keys (all parts present, none a shared homepage, one non-conflicting entity) → fuzzy `compare` (RapidFuzz; dates by proximity) with `conflicts` (another edition or id never merges), date vetoes, per-field `min`, and `thresholds` (`merge` / `review`). Two agreeing facts merge only if one is a date. The canonical record is rebuilt from observations (authority, then method, then recency); disagreements stay under `provenance.<field>.alternatives`; every change is in `changes`.
 

@@ -93,7 +93,7 @@ def judge(profile, canonical, observations, now=None):
 def name_kind(profile, canonical):
     """Write down which of the profile's kinds the record is."""
     eyes = kinds.of(profile)
-    if eyes:
+    if eyes and eyes.field:
         kind, _ = eyes.tell(canonical, profile.name_field)
         canonical.pop(eyes.field, None)
         if kind:

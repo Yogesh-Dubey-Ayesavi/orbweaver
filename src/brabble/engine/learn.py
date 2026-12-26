@@ -130,7 +130,11 @@ class Site:
 
     # ---- is this record something we want? ----------------------------------------------------------
     def live(self, fields):
-        """Still open or still to come, by the latest date the record states. No date at all: not proven."""
+        """Still open or still to come, by the latest date the record states. No date at all: not proven, unless the
+        profile keeps what is undated; then only its closing date counts, and only once that has passed."""
+        if self.p.undated:
+            end = N.to_aware(str(fields.get(self.p.expiration.get("field")) or ""), end_of_day=True)
+            return end is None or end >= self.now
         dates = [N.to_aware(fields[k], end_of_day=True) for k in fields
                  if self.p.schema.props[k].kind in ("date", "datetime") and isinstance(fields[k], str)]
         dates = [d for d in dates if d]
@@ -534,9 +538,12 @@ class Learner(Site):
     def _score(self, c):
         cols = c["columns"]
         dated = [k for k in cols if self.p.schema.props[k].kind in ("date", "datetime")]
-        if self.name not in cols or ("url" in self.p.schema.props and "url" not in cols):
+        if self.name not in cols or ("url" in self.p.schema.props and "url" not in cols and not self.p.undated):
             return None
-        c["undated"] = not dated
+        # where nothing needs a date, a list that gives only names and links is what has to prove itself: menus look like that
+        c["undated"] = not any(k in cols for k in self.rich) if self.p.undated else not dated
+        if c["undated"] and "url" not in cols:
+            return None
         if c["undated"] and len(c["rows"]) < 3:
             return None
         flags = {k for r in c["rows"][:20] for k, v in r.items() if isinstance(v, bool)}
@@ -691,6 +698,14 @@ class Learner(Site):
             if m:
                 tries.append({"type": "path", "pattern": q.path.replace("2", "{n}", 1) if q.path.count("2") == 1 else
                               here.path.rstrip("/") + "/" + (m[1] or "") + "{n}/", "start": 1, "step": 1})
+        try:                                 # the page's own 'next' link, wherever it leads
+            ahead = lhtml.fromstring(page or "<p/>").xpath("//link[@rel='next']/@href | //a[@rel='next']/@href | //*[contains(concat(' ', @class, ' '), ' next ')]//a/@href"
+                                                           " | //a[translate(normalize-space(.), 'NEXT›»→ ', 'next')='next']/@href")
+        except (etree.ParserError, ValueError):
+            ahead = []
+        for q in map(urlsplit, filter(None, (urls.absolute(req["url"], a) for a in ahead[:3]))):
+            if q.hostname == here.hostname and not q.query and len(re.findall(r"(?<!\d)2(?!\d)", q.path)) == 1:
+                tries.insert(0, {"type": "path", "pattern": re.sub(r"(?<!\d)2(?!\d)", "{n}", q.path), "start": 1, "step": 1})
         tries.append({"type": "param", "where": "query", "key": "page", "start": 1, "step": 1})
         done = []
         for t in tries:
@@ -744,6 +759,13 @@ class Learner(Site):
         """An undated list is worth keeping if its records' own pages date them and at least one is still to come."""
         h = Harvest(self.p, self.f, self.now)
         step = max(1, len(good) // 6)
+        if self.p.undated:
+            some = good[::step][:6]
+            told = [{k for k in h.detail(plan, f, row)[0] if k in self.rich} for f, _, row in some]
+            need = set(self.p.admission["must_have"]) & set(self.rich)
+            ok = sum(1 for t in told if t and need <= t)
+            say(f"the list gives only names; {ok} of {len(some)} records' own pages say the rest")
+            return ok * 2 >= len(some)
         dated = live = 0
         for f, _, row in good[::step][:6]:
             extra = h.detail(plan, f, row)[0]
@@ -989,6 +1011,19 @@ def page_facts(s: Site, body, url):
             if v is not None and not (spec.kind == "text" and (len(str(v)) > 160 or said.lower().strip(" :?*") in labels)):
                 fields[prop], raws[prop] = v, f"{head.strip()}: {said[:200]}"
                 break
+    if set(s.sem.means) - set(fields):          # labels in other words than the profile's, told by what they mean
+        pairs = [(h.strip(), t.strip()) for h, c, t in (ln.partition(":") for ln in lines) if c and t.strip() and 2 < len(h.strip()) <= 40]
+        for el in root.xpath("//dt | //tr[count(*)=2]/*[1]")[:200]:
+            nxt = el.getnext()
+            if nxt is not None:
+                pairs.append((" ".join(el.text_content().split()).strip(" :"), " ".join(nxt.text_content().split())))
+        is_what = s.sem.guess([h.lower() for h, _ in pairs if h and len(h) <= 40][:120])
+        for h, t in pairs:
+            prop = is_what.get(h.lower())
+            if prop and prop not in fields and not s.p.schema.props[prop].enum:
+                v = s.sem.value(prop, prop, t[:300], ctx)
+                if v is not None and not (s.p.schema.props[prop].kind == "text" and len(str(v)) > 200):
+                    fields[prop], raws[prop] = v, f"{h}: {t[:200]}"
     if signup.LINK in s.p.schema.props and signup.LINK not in fields:
         link, said = signup.button(root, url)
         if link:
@@ -1005,7 +1040,7 @@ class Harvest(Site):
         stats = Counter()
         n, cur, data = 0, req, None
         until = getattr(self, "until", None)      # when this site's time is up
-        max_pages = min(max_pages, 4) if plan.get("undated") else max_pages      # newest first; each record costs a request
+        max_pages = min(max_pages, 4) if plan.get("undated") and not self.p.undated else max_pages      # newest first; each record costs a request
         while cur and n < max_pages:
             if n and until and time.monotonic() > until:
                 stats["cut_short"] = 1

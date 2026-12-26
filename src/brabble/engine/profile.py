@@ -16,7 +16,7 @@ from .normalize import PARSERS
 VOCAB_PATH = Path(__file__).parent / "vocab" / "schemaorg.json"
 DATATYPES = {"Text", "URL", "Number", "Integer", "Boolean", "Date", "DateTime"}
 SOURCE_TYPES = {"auto", "page", "feed", "sitemap"}
-RULE_KEYS = {"aliases", "keys", "not_keys", "must_say", "selectors", "xpath", "regex", "attribute", "parser", "map", "from", "override", "template", "plural", "say", "later"}
+RULE_KEYS = {"aliases", "keys", "not_keys", "must_say", "selectors", "xpath", "regex", "attribute", "parser", "map", "from", "override", "template", "plural", "say", "later", "means"}
 SOURCE_KEYS = {"url", "priority", "type", "fields", "item_selector", "include", "exclude"}
 _DURATION = re.compile(r"^(\d+)\s*(m|h|d)$")
 
@@ -149,6 +149,7 @@ class Profile:
             [spec["fields"], spec["discovery"], [s.get("fields") for s in spec["sources"]]],
             sort_keys=True).encode()).hexdigest()[:16]
         self.spec_hash = hashlib.sha256(json.dumps(spec, sort_keys=True, default=str).encode()).hexdigest()[:16]
+        self.undated = self.expiration.get("undated") == "keep"      # places, offers: true until said otherwise, not because of a day still to come
         self.name_field = self.dedup["name_field"] or ("name" if "name" in schema.props else "title")
 
     def rule_for(self, prop, source=None):
@@ -177,6 +178,8 @@ def _check_rule(rule, props, path, problems, own_prop=None):
         v = rule.get(key, [])
         if not isinstance(v, list) or not all(isinstance(x, str) and x for x in v):
             problems.append(f"{path}.{key}: must be a list of strings")
+    if not isinstance(rule.get("means", ""), str):
+        problems.append(f"{path}.means: must be a sentence")
     later = rule.get("later")
     if later is not None and not (isinstance(later, dict) and later.get("status") in props and set(later) <= {"status", "words", "not_words", "opens"}
                                   and isinstance(later.get("words"), list) and later["words"] and all(isinstance(w, str) for w in [*later["words"], *later.get("not_words", [])])):
@@ -228,7 +231,7 @@ def _resolve_schema(name, spec, base_dir, problems):
     s = spec.get("schema") or {}
     vocab_url, json_path = s.get("vocabulary"), s.get("json_schema")
     if bool(vocab_url) == bool(json_path):
-        problems.append("schema: give exactly one of 'vocabulary' (a schema.org type) or 'json_schema' (a file)")
+        problems.append("schema: give exactly one of 'vocabulary' (a schema.org type) or 'json_schema' (a file, or the schema itself)")
         return None
     extensions = s.get("extensions") or {}
     props, extra_required, type_names = {}, [], set()
@@ -251,9 +254,10 @@ def _resolve_schema(name, spec, base_dir, problems):
         type_names, source, version = vocab.type_family(type_name), f"{vocab_url}", vocab.version
         base_schema = {}
     else:
-        path = (base_dir / json_path)
+        inline = isinstance(json_path, dict)
+        path = None if inline else base_dir / json_path
         try:
-            doc = json.loads(path.read_text())
+            doc = json_path if inline else json.loads(path.read_text())
             Draft202012Validator.check_schema(doc)
         except FileNotFoundError:
             problems.append(f"schema.json_schema: file '{json_path}' not found")
@@ -264,7 +268,8 @@ def _resolve_schema(name, spec, base_dir, problems):
         for k, p in (doc.get("properties") or {}).items():
             props[k] = Prop(k, kind_from_json_schema(p), enum=p.get("enum"), origin="json-schema")
         extra_required = list(doc.get("required") or [])
-        source, version, base_schema = f"file:{json_path}", hashlib.sha256(path.read_bytes()).hexdigest()[:12], doc
+        raw = json.dumps(doc, sort_keys=True).encode() if inline else path.read_bytes()
+        source, version, base_schema = "inline" if inline else f"file:{json_path}", hashlib.sha256(raw).hexdigest()[:12], doc
     for k, spec_ in extensions.items():
         if k in props:
             problems.append(f"schema.extensions.{k}: collides with an existing property")
@@ -419,7 +424,9 @@ def build_profile(spec, base_dir=Path("."), name=None, path=None):
     if not isinstance(ss["keep"], list) or not all(isinstance(x, str) and x for x in ss["keep"]):
         problems.append("site_scoring.keep: must be a list of addresses, or parts of them")
     exp = spec["expiration"]
-    if exp:
+    if exp.get("undated") not in (None, "keep"):
+        problems.append("expiration.undated: 'keep' to list records that state no date, or leave it out")
+    if exp and not (exp.get("undated") and "field" not in exp):
         if exp.get("field") not in props:
             problems.append(f"expiration.field: '{exp.get('field')}' is not a property of the schema")
         elif props[exp["field"]].kind not in ("date", "datetime"):

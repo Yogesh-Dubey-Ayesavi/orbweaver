@@ -1,0 +1,8 @@
+name: places
+find: Interesting and unusual places to visit in India.
+sources: [https://www.atlasobscura.com/things-to-do/india/places]
+fields:
+  name: What the place is called
+  city: {is: The town it is in, also: [location]}
+  about: {is: What makes it worth a visit, also: [description, subtitle]}
+need: [name]
