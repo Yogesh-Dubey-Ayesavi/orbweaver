@@ -1,0 +1,195 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Orbweaver recipe",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "name",
+    "find",
+    "sources",
+    "schema"
+  ],
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "A short id. Records are stored under it.",
+      "pattern": "^[a-z][a-z0-9_-]{0,60}$"
+    },
+    "find": {
+      "type": "string",
+      "description": "One sentence saying what you want."
+    },
+    "skip": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 0,
+      "description": "Sentences describing items in the same lists that you don't want."
+    },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "pattern": "^https?://"
+      },
+      "description": "Pages that show the list."
+    },
+    "schema": {
+      "description": "What one record looks like, as JSON Schema.",
+      "$ref": "#/$defs/record"
+    },
+    "until": {
+      "type": "string",
+      "description": "A property with format date or date-time. Past it, a record is no longer returned."
+    },
+    "same": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "description": "Properties that together identify an item."
+    },
+    "robots": {
+      "enum": [
+        "follow",
+        "ignore"
+      ],
+      "default": "follow",
+      "description": "Whether to obey robots.txt."
+    },
+    "every": {
+      "type": "string",
+      "description": "How often a worker collects, such as 6h or 1d.",
+      "pattern": "^[1-9]\\d*[mhd]$"
+    },
+    "new_per_run": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Stop each run after about this many new records. 0: no limit."
+    },
+    "timezone": {
+      "type": "string",
+      "description": "For sites that give times without a zone, such as Asia/Kolkata."
+    },
+    "proxy": {
+      "type": [
+        "string",
+        "boolean"
+      ],
+      "description": "Send every request through this proxy; none for no proxy. ${NAME} is read from the environment."
+    },
+    "no_proxy": {
+      "type": [
+        "array",
+        "string"
+      ],
+      "items": {
+        "type": "string"
+      },
+      "description": "Hosts to reach without the proxy."
+    }
+  },
+  "$defs": {
+    "record": {
+      "type": "object",
+      "anyOf": [
+        {
+          "required": [
+            "properties"
+          ]
+        },
+        {
+          "required": [
+            "$ref"
+          ]
+        }
+      ],
+      "properties": {
+        "$ref": {
+          "type": "string",
+          "description": "A schema in another file, such as openapi.yaml#/components/schemas/Offer."
+        },
+        "type": {
+          "const": "object"
+        },
+        "required": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 0,
+          "description": "Without these a record is held back."
+        },
+        "properties": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "$ref": "#/$defs/property"
+          }
+        }
+      }
+    },
+    "property": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "description": "string, number, integer, boolean or array.",
+          "anyOf": [
+            {
+              "enum": [
+                "string",
+                "number",
+                "integer",
+                "boolean",
+                "array"
+              ]
+            },
+            {
+              "type": "array"
+            }
+          ]
+        },
+        "description": {
+          "type": "string",
+          "description": "A sentence saying what it is. Used to find it on the page."
+        },
+        "format": {
+          "enum": [
+            "date",
+            "date-time",
+            "uri",
+            "money"
+          ],
+          "description": "money is saved as currency code and amount: USD 12.50."
+        },
+        "enum": {
+          "type": "array",
+          "minItems": 1,
+          "description": "The only values allowed."
+        },
+        "x-also-called": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "description": "Other names sites use for it."
+        },
+        "x-not": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "description": "Words in a site's own name for a column that rule it out."
+        }
+      },
+      "patternProperties": {
+        "^x-(?!also-called$|not$)": false
+      }
+    }
+  }
+}

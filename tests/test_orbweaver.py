@@ -1,27 +1,33 @@
 """Recipes, and the interface to program with: any subject, no network."""
+import json
 import subprocess
 import sys
 import textwrap
+from pathlib import Path
 
 import pytest
+import yaml
 from engine_support import FixtureFetcher, databases, new_database
+from jsonschema import Draft202012Validator
 
 from brabble.engine import fetch
 from brabble.engine.crawler import Crawler
 from brabble.engine.records import Semantics, html_record_sets, match_columns
 from orbweaver import Orbweaver, RecipeError
-from orbweaver.recipe import build, check
+from orbweaver.recipe import FORMATS, KEYS, build, check
 
 RECIPE = """
 name: offers
 find: Discounts on software and tools.
 sources: [https://deals.example/offers]
-fields:
-  name: What is being offered
-  saving: How much is taken off the price
-  price: {is: What it costs after the discount, type: money}
-  ends: {is: The last day to claim it, type: date}
-need: [name, saving]
+schema:
+  type: object
+  required: [name, saving]
+  properties:
+    name: {type: string, description: What is being offered}
+    saving: {type: string, description: How much is taken off the price}
+    price: {type: string, format: money, description: What it costs after the discount}
+    ends: {type: string, format: date, description: The last day to claim it}
 until: ends
 """
 
@@ -51,14 +57,50 @@ def db(admin):
 
 
 def test_a_recipe_says_all_that_is_wrong_at_once():
-    bad = {"name": "Bad Name", "sources": ["ftp://x"], "fields": {"price": {"is": "x", "type": "cash"}, "url": "its link"}, "until": "price", "colour": 1}
+    bad = {"name": "Bad Name", "sources": ["ftp://x"], "schema": {"properties": {"price": {"type": "cash", "format": "gold", "is": "x"}, "edition": {"type": "string"}, "at": {"type": "object"}}, "required": ["cost"]}, "until": "price", "colour": 1}
     said = "\n".join(check(bad))
-    for part in ("name:", "find:", "sources:", "'name' or 'title'", "fields.price.type", "this name is taken", "until:", "colour: not a setting"):
+    for part in ("name:", "find:", "sources:", "'name' or 'title'", "price.type: one of", "price.format", "price.is: not a word", "edition: this name is taken", "at: a record is flat", "required: 'cost'", "until:", "colour: not a setting"):
         assert part in said
     with pytest.raises(RecipeError, match="put the sentence in quotes"):
-        build("name: a\nfind: b\nsources: [https://a.example/]\nfields:\n  name: c\n  about: {is: Its size, weight and colour}\n")
+        build("name: a\nfind: b\nsources: [https://a.example/]\nschema:\n  properties:\n    name: {type: string}\n    about: {type: string, description: Its size, weight and colour}\n")
     with pytest.raises(RecipeError, match="not valid YAML"):
         build("name: [\n")
+
+
+def test_the_schema_can_be_one_an_openapi_file_has_already(tmp_path):
+    (tmp_path / "api").mkdir()
+    (tmp_path / "api" / "openapi.yaml").write_text(textwrap.dedent("""
+        openapi: 3.1.0
+        components:
+          schemas:
+            Level: {type: string, enum: [student, teacher]}
+            Offer:
+              type: object
+              required: [name]
+              properties:
+                name: {type: string, minLength: 3}
+                level: {$ref: "#/components/schemas/Level", description: Who can claim it}
+                url: {type: string, format: uri}
+    """))
+    text = "name: a\nfind: b\nsources: [https://a.example/]\nschema: {$ref: 'api/openapi.yaml#/components/schemas/%s'}\n"
+    (tmp_path / "r.yaml").write_text(text % "Offer")
+    p = build(tmp_path / "r.yaml")
+    assert set(p.schema.props) == {"name", "level", "url"} and p.schema.props["level"].enum == ["student", "teacher"] and p.rules["level"]["means"] == "Who can claim it"
+    assert p.schema.validate({"name": "ab"})                   # the schema holds as it is written
+    (tmp_path / "r.yaml").write_text(text % "Gone")
+    with pytest.raises(RecipeError, match="leads nowhere"):
+        build(tmp_path / "r.yaml")
+
+
+def test_an_editor_is_told_the_same_as_the_program():
+    import orbweaver
+    told = json.loads((Path(orbweaver.__file__).parent / "recipe.schema.json").read_text())
+    assert set(told["properties"]) == KEYS and set(told["$defs"]["property"]["properties"]["format"]["enum"]) == FORMATS
+    v = Draft202012Validator(told)
+    for f in [*(Path(__file__).parents[1] / "recipes").glob("*.yaml")]:
+        r = yaml.safe_load(f.read_text())
+        assert not list(v.iter_errors(r)) and check(r) == []
+    assert not v.is_valid({**r, "colour": 1}) and not v.is_valid({**r, "schema": {"properties": {"name": {"type": "string", "x-alos": ["a"]}}}})
 
 
 def test_things_without_a_date_are_kept_and_what_has_ended_is_not(db):
@@ -91,11 +133,11 @@ def test_a_source_that_gives_nothing_is_named(db):
 
 
 def test_a_site_may_call_a_fact_something_else():
-    text = RECIPE.replace("saving: How much is taken off the price", "saving: How much is taken off the price\n  hours: When it is open")
+    text = RECIPE.replace("until: ends", "").replace("    price:", "    hours: {type: string, description: When it is open}\n    price:")
     rows = [{"name": f"Shop number {i}", "url": f"https://a.example/{i}", "opening_times": f"9 to {i}", "percent_off": f"{i}0%", "sku": f"x{i}"} for i in range(1, 6)]
     cols = match_columns(rows, Semantics(build(text)))
     assert cols["hours"]["col"] == "opening_times" and not {"percent_off", "sku"} & {c["col"] for c in cols.values()}      # not sure: left out
-    cols = match_columns(rows, Semantics(build(text.replace("saving: How much is taken off the price", "saving: {is: How much is taken off the price, also: [percent off]}"))))
+    cols = match_columns(rows, Semantics(build(text.replace("taken off the price}", "taken off the price, x-also-called: [percent off]}"))))
     assert cols["saving"]["col"] == "percent_off"
 
 

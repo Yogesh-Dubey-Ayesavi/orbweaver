@@ -1,32 +1,43 @@
-"""A recipe: what to collect, from where, in one short YAML file.
+"""A recipe: what to collect, from where, in one short YAML file. What a record looks like is said in JSON Schema
+(json-schema.org, draft 2020-12), the language OpenAPI describes its data in.
 
     name: student-offers
     find: Discounts and free plans that students can claim.
     skip: [News articles, Job openings]                  # optional: what sits beside them and is not wanted
     sources: [https://example.com/students]
-    fields:
-      name: What is being offered                        # a sentence is enough
-      discount: {is: How much is taken off, also: [saving, you save]}
-      price: {is: What it costs after the discount, type: money}
-      ends: {is: The last day to claim it, type: date}
-    need: [name, discount]                               # without these a record is held back
+    schema:                                              # or {$ref: "openapi.yaml#/components/schemas/Offer"}
+      type: object
+      required: [name, discount]                         # without these a record is held back
+      properties:
+        name: {type: string, description: What is being offered}
+        discount: {type: string, description: How much is taken off, x-also-called: [saving, you save]}
+        price: {type: string, format: money, description: What it costs after the discount}
+        level: {type: string, enum: [student, teacher], description: Who can claim it}
+        ends: {type: string, format: date, description: The last day to claim it}
     until: ends                                          # past this day a record is taken off the list
 
-`build` turns it into a profile of the engine (docs/discovery-engine.md), which has many more settings.
+`x-also-called` and `x-not` are the only additions; JSON Schema and OpenAPI leave names starting with x- for that.
+`recipe.schema.json` describes the file itself, for editors. `build` turns a recipe into a profile of the engine
+(docs/discovery-engine.md), which has many more settings.
 """
+import json
 import re
 from pathlib import Path
 
 import yaml
+from jsonschema import Draft202012Validator
+from jsonschema.exceptions import SchemaError
 
 from brabble.engine import proxy as proxies
 from brabble.engine.profile import ProfileError, build_profile
 
-TYPES = {"text": {"type": "string"}, "number": {"type": "number"}, "money": {"type": "string"}, "date": {"type": "string", "format": "date"},
-         "time": {"type": "string", "format": "date-time"}, "link": {"type": "string", "format": "uri"}, "yes_no": {"type": "boolean"},
-         "list": {"type": "array", "items": {"type": "string"}}}
-KEYS = {"name", "find", "skip", "sources", "fields", "need", "until", "same", "robots", "every", "new_per_run", "timezone", "proxy", "no_proxy"}
-FIELD_KEYS = {"is", "type", "also", "not", "one_of"}
+KEYS = {"name", "find", "skip", "sources", "schema", "until", "same", "robots", "every", "new_per_run", "timezone", "proxy", "no_proxy"}
+TYPES = {"string", "number", "integer", "boolean", "array"}
+FORMATS = {"date", "date-time", "uri", "money"}                     # money is ours: "USD 12.50"; the others are JSON Schema's
+ALSO, NOT = "x-also-called", "x-not"
+WORDS = {"type", "description", "enum", "format", "items", "title", "default", "examples", "example", "const", "pattern", "minLength", "maxLength",
+         "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf", "minItems", "maxItems", "uniqueItems", "deprecated", "readOnly",
+         "writeOnly", "nullable", "$comment", "$ref"}
 RESERVED = {"url", "registration_url", "registration_deadline", "deadline_kind", "date_status", "deadline_status", "edition"}      # the engine gives these a meaning
 
 
@@ -58,11 +69,99 @@ def _words(v):
     return isinstance(v, list) and all(isinstance(x, str) and x.strip() for x in v)
 
 
-def check(r):
+def _load(path):
+    text = path.read_text(encoding="utf-8")
+    return json.loads(text) if path.suffix == ".json" else yaml.safe_load(text)
+
+
+def _follow(node, doc, base, depth=0):
+    """`node`, or what its $ref leads to: a place in the same document (#/...) or in a file beside the recipe."""
+    if not isinstance(node, dict) or "$ref" not in node:
+        return node, doc, base
+    ref, (file, _, at) = node["$ref"], str(node["$ref"]).partition("#")
+    try:
+        if file:
+            doc, base = _load(base / file), (base / file).parent
+        found = doc
+        for step in at.strip("/").split("/") if at.strip("/") else []:
+            found = found[step.replace("~1", "/").replace("~0", "~")]
+    except (OSError, ValueError, KeyError, IndexError, TypeError, yaml.YAMLError) as e:
+        raise RecipeError([f"schema: '{ref}' leads nowhere"]) from e
+    if depth > 9:
+        raise RecipeError([f"schema: '{ref}' leads in a circle"])
+    rest = {k: v for k, v in node.items() if k != "$ref"}
+    return _follow({**found, **rest} if rest and isinstance(found, dict) else found, doc, base, depth + 1)
+
+
+def shape(r, base="."):
+    """The recipe's schema with every $ref followed."""
+    top, doc, at = _follow(r.get("schema"), r, Path(base))
+    if not isinstance(top, dict) or not isinstance(top.get("properties"), dict):
+        return top
+    return {**top, "properties": {k: _follow(p, doc, at)[0] for k, p in top["properties"].items()}}
+
+
+def _type(p):
+    """The one type a property has, besides null."""
+    t = [x for x in p["type"] if x != "null"] if isinstance(p.get("type"), list) else [p.get("type")]
+    return t[0] if len(t) == 1 else None
+
+
+def _check_schema(s):
+    if not isinstance(s, dict) or not isinstance(s.get("properties"), dict) or not s["properties"]:
+        return ["schema: needed; a JSON Schema of type object whose 'properties' say what to take from each item"]
+    out, fields = [], s["properties"]
+    if s.get("type", "object") != "object":
+        out.append("schema.type: must be object")
+    if not {"name", "title"} & set(fields):
+        out.append("schema.properties: one of them must be 'name' or 'title': what a record is called")
+    if not _words(s.get("required", [])):
+        out.append("schema.required: a list of property names")
+    else:
+        out += [f"schema.required: '{x}' is not one of the properties" for x in s.get("required", []) if x not in fields and x != "url"]
+    for k, p in fields.items():
+        at = f"schema.properties.{k}"
+        if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,40}", str(k)):
+            out.append(f"{at}: letters, digits and '_' only")
+        elif k in RESERVED and k != "url":
+            out.append(f"{at}: this name is taken")
+        if k == "url":
+            continue
+        if not isinstance(p, dict):
+            out.append(f"{at}: a schema such as {{type: string, description: ...}}")
+            continue
+        lost = [x for x, v in p.items() if v is None]
+        if lost:
+            out.append(f"{at}: '{lost[0]}' stands alone after a comma: put the sentence in quotes")
+            continue
+        out += [f"{at}.{x}: not a word of JSON Schema that is used here" for x in p if x not in WORDS and not x.startswith("x-")]
+        out += [f"{at}.{x}: not known (there are {ALSO} and {NOT})" for x in p if x.startswith("x-") and x not in (ALSO, NOT)]
+        if _type(p) == "object" or "properties" in p:
+            out.append(f"{at}: a record is flat; give what is inside properties of their own")
+        elif _type(p) not in TYPES:
+            out.append(f"{at}.type: one of {', '.join(sorted(TYPES))}")
+        if not isinstance(p.get("description", ""), str):
+            out.append(f"{at}.description: a sentence")
+        if "format" in p and p["format"] not in FORMATS:
+            out.append(f"{at}.format: one of {', '.join(sorted(FORMATS))}")
+        if "enum" in p and (not isinstance(p["enum"], list) or not all(isinstance(x, str) for x in p["enum"] if x is not None) or not p["enum"]):
+            out.append(f"{at}.enum: a list of texts")
+        out += [f"{at}.{x}: a list of names" for x in (ALSO, NOT) if not _words(p.get(x, []))]
+    if not out:
+        try:
+            Draft202012Validator.check_schema(s)
+        except SchemaError as e:
+            out.append(f"schema.{'.'.join(map(str, e.absolute_path))}: {e.message}")
+    return out
+
+
+def check(r, base="."):
     """Every problem in a recipe; empty when it can be run."""
     if not isinstance(r, dict):
-        return ["a recipe is a list of settings such as 'name:', 'sources:' and 'fields:'"]
-    out = [f"{k}: not a setting (there are {', '.join(sorted(KEYS))})" for k in r if k not in KEYS]
+        return ["a recipe is a list of settings such as 'name:', 'sources:' and 'schema:'"]
+    out = [f"{k}: not a setting (there are {', '.join(sorted(KEYS))})" for k in r if k not in KEYS | {"fields", "need"}]
+    if "fields" in r or "need" in r:
+        out.append("fields, need: a record is now described by 'schema:', a JSON Schema: see the README")
     if not re.fullmatch(r"[a-z][a-z0-9_-]{0,60}", str(r.get("name") or "")):
         out.append("name: needed; small letters, digits, '-' and '_', starting with a letter")
     if not isinstance(r.get("find"), str) or not r["find"].strip():
@@ -71,35 +170,19 @@ def check(r):
         out.append("skip: a list of sentences")
     if not _words(r.get("sources")) or not r["sources"] or not all(re.match(r"https?://[^\s/]+", s) for s in r["sources"]):
         out.append("sources: needed; a list of web addresses starting with http:// or https://")
-    fields = r.get("fields")
-    if not isinstance(fields, dict) or not fields:
-        return out + ["fields: needed; each a name and a sentence saying what it is"]
-    if not {"name", "title"} & set(fields):
-        out.append("fields: one of them must be 'name' or 'title': what a record is called")
-    for k, f in fields.items():
-        if not re.fullmatch(r"[a-z][a-z0-9_]{0,40}", str(k)):
-            out.append(f"fields.{k}: small letters, digits and '_' only")
-        elif k in RESERVED:
-            out.append(f"fields.{k}: this name is taken" + (" (every record has its link already)" if k == "url" else ""))
-        if isinstance(f, str) and f.strip():
-            continue
-        if not isinstance(f, dict) or not isinstance(f.get("is"), str) or not f["is"].strip():
-            out.append(f"fields.{k}: say what it is, in a sentence or with 'is:'")
-            continue
-        out += [f"fields.{k}: '{x}' stands alone after a comma: put the sentence in quotes" if v is None else
-                f"fields.{k}.{x}: not a setting (there are {', '.join(sorted(FIELD_KEYS))})" for x, v in f.items() if x not in FIELD_KEYS]
-        if f.get("type", "text") not in TYPES:
-            out.append(f"fields.{k}.type: one of {', '.join(TYPES)}")
-        if "one_of" in f and (not _words(f["one_of"]) or not f["one_of"] or "type" in f):
-            out.append(f"fields.{k}.one_of: a list of the values it can have, without a type")
-        out += [f"fields.{k}.{x}: a list of names" for x in ("also", "not") if not _words(f.get(x, []))]
-    for k in ("need", "same"):
-        v = r.get(k, [])
-        out += [f"{k}: a list of field names"] if not _words(v) else [f"{k}: '{x}' is not one of the fields" for x in v if x not in fields]
-    if r.get("until") is not None:
+    try:
+        s = shape(r, base)
+        bad = _check_schema(s)
+    except RecipeError as e:
+        s, bad = None, e.problems
+    out += bad
+    fields = s["properties"] if isinstance(s, dict) and isinstance(s.get("properties"), dict) else {}
+    v = r.get("same", [])
+    out += ["same: a list of property names"] if not _words(v) else [f"same: '{x}' is not one of the properties" for x in v if fields and x not in fields]
+    if r.get("until") is not None and fields:
         f = fields.get(r["until"]) if isinstance(r["until"], str) else None
-        if not isinstance(f, dict) or f.get("type") not in ("date", "time"):
-            out.append("until: the name of a field whose type is date or time")
+        if not isinstance(f, dict) or f.get("format") not in ("date", "date-time"):
+            out.append("until: the name of a property whose format is date or date-time")
     if r.get("robots", "follow") not in ("follow", "ignore"):
         out.append("robots: follow or ignore")
     for k, sound in (("proxy", proxies.sound), ("no_proxy", proxies.hosts)):
@@ -119,24 +202,24 @@ def build(source, base=None):
     """The engine's profile for a recipe. RecipeError lists everything that is wrong with it."""
     r, at = read(source)
     base = Path(base) if base else at
-    problems = check(r)
+    problems = check(r, base)
     if problems:
         raise RecipeError(problems)
-    fields = {k: {"is": f} if isinstance(f, str) else f for k, f in r["fields"].items()}
+    s = shape(r, base)
+    fields = {k: p for k, p in s["properties"].items() if k != "url"}
     called = "name" if "name" in fields else "title"
-    props, rules = {}, {}
-    for k, f in fields.items():
-        props[k] = {"type": "string", "enum": list(f["one_of"])} if "one_of" in f else dict(TYPES[f.get("type", "text")])
-        rule = rules[k] = {"means": f["is"], "aliases": [k.replace("_", " "), *f.get("also", [])], "not_keys": list(f.get("not", []))}
-        if f.get("type") == "money":
+    rules = {}
+    for k, p in fields.items():
+        rule = rules[k] = {"means": p.get("description") or k.replace("_", " "), "aliases": [k.replace("_", " "), *p.get(ALSO, [])], "not_keys": list(p.get(NOT, []))}
+        if p.get("format") == "money":
             rule["parser"] = "money"
-        if "one_of" in f:
-            rule["map"] = {r"\b" + re.escape(v) + r"\b": v for v in f["one_of"]}
-    props["url"] = {"type": "string", "format": "uri"}
-    need = list(dict.fromkeys([called, *r.get("need", [])]))
+        if "enum" in p:
+            rule["map"] = {r"\b" + re.escape(v) + r"\b": v for v in p["enum"] if v is not None}
+    need = [x for x in dict.fromkeys([called, *s.get("required", [])]) if x != "url"]
+    one = {**s, "type": "object", "properties": {**fields, "url": {"type": "string", "format": "uri"}}, "required": [called], "additionalProperties": False}
     spec = {
         "name": r["name"], "version": 1,
-        "schema": {"json_schema": {"type": "object", "properties": props, "required": [called], "additionalProperties": False}},
+        "schema": {"json_schema": one},
         "sources": [{"url": u, "include": []} for u in dict.fromkeys(r["sources"])],
         "fields": rules,
         "deduplication": {"name_field": called, "strong_keys": [["url"]] + ([list(r["same"])] if r.get("same") else [])},

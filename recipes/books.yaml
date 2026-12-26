@@ -1,10 +1,13 @@
+# yaml-language-server: $schema=../src/orbweaver/recipe.schema.json
 name: books
 find: Books for sale with their price.
 sources:
   - https://books.toscrape.com/
-fields:
-  title: The title of the book
-  price: {is: What it costs, type: money}
-  stock: {is: Whether it can be bought now, also: [availability]}
-  reviews: {is: How many reviews it has, also: [number of reviews], type: number}
-need: [title, price]
+schema:
+  type: object
+  required: [title, price]
+  properties:
+    title: {type: string, description: The title of the book}
+    price: {type: string, format: money, description: What it costs}
+    stock: {type: string, description: Whether it can be bought now, x-also-called: [availability]}
+    reviews: {type: integer, description: How many reviews it has, x-also-called: [number of reviews]}

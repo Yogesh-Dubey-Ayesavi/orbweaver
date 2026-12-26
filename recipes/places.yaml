@@ -1,8 +1,11 @@
+# yaml-language-server: $schema=../src/orbweaver/recipe.schema.json
 name: places
 find: Interesting and unusual places to visit in India.
 sources: [https://www.atlasobscura.com/things-to-do/india/places]
-fields:
-  name: What the place is called
-  city: {is: The town it is in, also: [location]}
-  about: {is: What makes it worth a visit, also: [description, subtitle]}
-need: [name]
+schema:
+  type: object
+  required: [name]
+  properties:
+    name: {type: string, description: What the place is called}
+    city: {type: string, description: The town it is in, x-also-called: [location]}
+    about: {type: string, description: What makes it worth a visit, x-also-called: [description, subtitle]}

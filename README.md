@@ -18,12 +18,16 @@ name: books
 find: Books for sale with their price.
 sources:
   - https://books.toscrape.com/
-fields:
-  title: The title of the book
-  price: {is: What it costs, type: money}
-  stock: {is: Whether it can be bought now, also: [availability]}
-need: [title, price]
+schema:
+  type: object
+  required: [title, price]
+  properties:
+    title: {type: string, description: The title of the book}
+    price: {type: string, format: money, description: What it costs}
+    stock: {type: string, description: Whether it can be bought now}
 ```
+
+`schema` is standard [JSON Schema](https://json-schema.org), the same language OpenAPI uses. If you already have an OpenAPI file, you can [point to it](#using-an-openapi-file).
 
 Each book comes back like this:
 
@@ -173,9 +177,9 @@ flowchart TD
 
 1. **Learn the site.** The first time it sees a source, Orbweaver downloads the page and also opens it in a browser. It looks for repeated blocks in the HTML, lists inside the page's embedded data, and lists in the data calls the page makes. It picks the one that gives the most records with the most of your fields. Then it works out how to get the next page and remembers all of this.
 2. **Read the list.** Later runs use what was learned, usually without a browser. If the site has changed and the list is no longer there, it learns the site again.
-3. **Match your fields.** Each column on the site is compared with your field names and the names under `also`. What's left is compared with your description by meaning, so a column called "opening times" can fill a field described as "When it is open". If no field is clearly the closest, the value is left out.
+3. **Match your fields.** Each column on the site is compared with your property names and the names under `x-also-called`. What's left is compared with your description by meaning, so a column called "opening times" can fill a field described as "When it is open". If no field is clearly the closest, the value is left out.
 4. **Open each item.** If the list doesn't show all your fields, the item's own page is read for the rest.
-5. **Check.** A record without a field listed in `need`, or closer in meaning to something in `skip` than to `find`, is held back. You can see held records and the reasons.
+5. **Check.** A record without a property listed in `required`, or closer in meaning to something in `skip` than to `find`, is held back. You can see held records and the reasons.
 6. **Merge and save.** Two records with the same link become one. Each record is saved as soon as it's read, so a crash loses at most the items being read at that moment. Start the run again within 12 hours and it continues where it stopped.
 
 On later runs, an item is read again only when its entry in the list has changed or seven days have passed.
@@ -193,13 +197,30 @@ skip:
 sources:
   - https://example.com/student-deals
   - https://example.org/offers
-fields:
-  name: What is being offered
-  saving: {is: How much is taken off, also: [discount, you save]}
-  price: {is: What it costs after the discount, type: money, not: [shipping]}
-  level: {is: Who can claim it, one_of: [student, teacher]}
-  ends: {is: The last day to claim it, type: date}
-need: [name, saving]
+schema:
+  type: object
+  required: [name, discount]
+  properties:
+    name:
+      type: string
+      description: What is being offered
+    discount:
+      type: string
+      description: How much is taken off the price
+      x-also-called: [saving, you save]
+    price:
+      type: string
+      format: money
+      description: What it costs after the discount
+      x-not: [shipping]
+    level:
+      type: string
+      enum: [student, teacher]
+      description: Who can claim it
+    ends:
+      type: string
+      format: date
+      description: The last day to claim it
 until: ends
 ```
 
@@ -210,41 +231,59 @@ until: ends
 | `name` | yes | A short id: small letters, digits, `-` and `_`. Records are stored under it, so changing it starts a new collection. |
 | `find` | yes | One sentence saying what you want. Used together with `skip` to sort out unwanted items. |
 | `sources` | yes | Addresses of the pages that show the list. |
-| `fields` | yes | What to take from each item. One must be called `name` or `title`. The item's link is always added as `url`. |
-| `need` | no | Fields a record must have. Without them it is held back. |
+| `schema` | yes | What one record looks like; see [The schema](#the-schema). |
 | `skip` | no | Sentences describing unwanted items that appear in the same lists. |
-| `until` | no | A field of type `date` or `time`. Once that day has passed, the record is no longer returned. |
-| `same` | no | Fields that identify an item, such as `[name, city]`. Records that agree on all of them are merged, even if their links differ. |
+| `until` | no | A property with format `date` or `date-time`. Once that day has passed, the record is no longer returned. |
+| `same` | no | Properties that identify an item, such as `[name, city]`. Records that agree on all of them are merged, even if their links differ. |
 | `new_per_run` | no | Stop each run after about this many new records. `0`, the default, means no limit. |
 | `timezone` | no | For sites that give times without a time zone, for example `Asia/Kolkata`. |
 | `proxy` | no | Send every request through this proxy; see [Using a proxy](#using-a-proxy). |
 | `no_proxy` | no | A list of hosts to reach without the proxy. |
 | `robots` | no | `follow` (default) obeys each site's `robots.txt`. `ignore` doesn't. |
 
-### Fields
+### The schema
 
-A field can be just a sentence, or a set of options:
+It is [JSON Schema](https://json-schema.org/draft/2020-12), draft 2020-12. OpenAPI 3.1 uses the same one. Three rules apply here:
 
-| Option | Meaning |
+- One property must be called `name` or `title`.
+- A record is flat: no objects inside it. The item's link is always added as `url`.
+- A record without everything in `required` is held back instead of returned.
+
+| Keyword | What Orbweaver does with it |
 | --- | --- |
-| `is` | A sentence saying what the field is. Required when you use options. |
-| `type` | What kind of value it is; see below. The default is `text`. |
-| `also` | Other names sites use for it. The surest way to get a field filled. |
-| `not` | Words in a column name that rule it out. `not: [shipping]` keeps the shipping price out of `price`. |
-| `one_of` | The only values allowed. Used instead of `type`. |
+| `description` | Finds the value on the page by its meaning, so write a clear sentence. |
+| `type` | `string`, `number`, `integer`, `boolean`, or `array` with `items: {type: string}`. |
+| `format` | `date` (`2027-01-30`), `date-time` (`2027-01-30T08:30:00+00:00`), `uri`, or `money` (`GBP 51.77`). |
+| `enum` | Accepts only these values. |
+| `pattern`, `minLength`, `minimum` and similar | Checked as usual. A value that doesn't fit is dropped. |
 
-| Type | Example of a saved value |
+JSON Schema leaves names that start with `x-` free for extra information. Orbweaver has two:
+
+| Extra | Meaning |
 | --- | --- |
-| `text` | `"In stock (22 available)"` |
-| `number` | `4.5` |
-| `money` | `"GBP 51.77"` (currency code, then amount) |
-| `date` | `"2027-01-30"` |
-| `time` | `"2027-01-30T08:30:00+00:00"` |
-| `link` | `"https://example.com/apply"` |
-| `yes_no` | `true` |
-| `list` | `["design", "video"]` |
+| `x-also-called` | Other names sites use for this property. The surest way to get it filled. |
+| `x-not` | Words in a site's own name for a value that rule it out. `x-not: [shipping]` keeps the shipping price out of `price`. |
 
-If a sentence contains a comma and you use `{ }`, put it in quotes: `{is: "Its size, weight and colour"}`.
+`money` isn't one of the formats JSON Schema defines. Other tools simply treat it as text.
+
+If a sentence contains a comma and you use `{ }`, put it in quotes: `{type: string, description: "Its size, weight and colour"}`.
+
+### Using an OpenAPI file
+
+Point `schema` to a schema you already have, in a YAML or JSON file next to the recipe:
+
+```yaml
+schema:
+  $ref: openapi.yaml#/components/schemas/Offer
+```
+
+### Help from your editor
+
+Put this on the first line of a recipe. Editors with YAML language support, such as VS Code with the YAML extension, then complete the settings and underline mistakes:
+
+```yaml
+# yaml-language-server: $schema=../src/orbweaver/recipe.schema.json
+```
 
 ## Python reference
 
@@ -375,13 +414,13 @@ The proxy is tried before any site is read. If it doesn't answer or refuses the 
 
 ### A field is always empty
 
-Open the page and see what the site calls it. Add that word to `also`, then preview again:
+Open the page and see what the site calls it. Add that word to `x-also-called`, then preview again:
 
 ```yaml
-stock: {is: Whether it can be bought now, also: [availability]}
+stock: {type: string, description: Whether it can be bought now, x-also-called: [availability]}
 ```
 
-Matching by description alone is deliberately careful. In a test on 40 column names from different kinds of site, it recognised 19 and got one wrong, so expect to use `also` for some fields.
+Matching by description alone is deliberately careful. In a test on 40 column names from different kinds of site, it recognised 19 and got one wrong, so expect to use `x-also-called` for some fields.
 
 ### The preview says `empty`, `blocked` or `failed`
 

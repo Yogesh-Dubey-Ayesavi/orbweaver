@@ -24,7 +24,7 @@ RECIPE = """
 name: offers
 find: Discounts on software and tools.
 sources: [http://deals.invalid/offers]
-fields: {name: What is being offered, saving: How much is taken off the price}
+schema: {type: object, properties: {name: {type: string}, saving: {type: string, description: How much is taken off the price}}}
 """
 LIST = "<html><title>Offers</title><h1>Offers</h1><ul>" + "".join(
     f'<li class="deal"><h3 class="name"><a href="/offers/{i}">Handy Tool {i}</a></h3><p class="saving">{i}0% off</p></li>' for i in range(1, 7)) + "</ul></html>"
