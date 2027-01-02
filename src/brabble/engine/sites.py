@@ -38,6 +38,25 @@ GENERAL = {"x.com", "twitter.com", "linkedin.com", "facebook.com", "instagram.co
            "typeform.com", "mailchi.mp", "substack.com", "pinterest.com", "archive.org", "threads.net", "bsky.app", "vimeo.com", "amazon.com"}
 
 
+def shared_names(fresh, name_field):
+    """Names one list gives to many different records: a heading read as every row's name ('AI Events' over 40
+    summits), not the name of any one of them. Rows that share a name but are all on one website (a weekly meetup, one
+    group's launch held in many towns) are a real series and keep it; a heading over links to many websites does not."""
+    rows = [x[1] for x in fresh if isinstance(x, tuple) and len(x) > 1 and isinstance(x[1], dict)]
+    by = defaultdict(list)
+    for f in rows:
+        name = N.label(f.get(name_field)).strip().lower()
+        if name:
+            by[name].append(f)
+    out = set()
+    for name, fs in by.items():
+        if len(fs) < 3 or len(fs) * 2 < len(rows) or len({f.get("url") for f in fs}) < 3:
+            continue
+        if len({site(str(f.get("url") or "")) for f in fs}) >= 3:
+            out.add(name)
+    return out
+
+
 def said(fields):
     """A short mark of what a list says about one record."""
     return hashlib.sha256(N.jdump({k: v for k, v in fields.items() if not k.startswith("_")}).encode()).hexdigest()[:20]
@@ -390,7 +409,12 @@ class Sites:
         want = [k for k in h.rich if k not in ("themes",)]
         limit = profile.crawl["site_minutes"]
         stop = time.monotonic() + 60 * limit if limit else None
+        heading = {id(fresh): shared_names(fresh, profile.name_field) for _, fresh, *_ in group}
         for r, fresh, counts, n, is_new in group:
+            if heading[id(fresh)] and N.label(fresh[n][1].get(profile.name_field)).strip().lower() in heading[id(fresh)]:
+                with self._counting:
+                    total["heading_as_name"] += 1      # the list's own heading was read as every row's name
+                continue
             if stop and time.monotonic() > stop:
                 with self._counting:
                     total["left_for_next_run"] += 1

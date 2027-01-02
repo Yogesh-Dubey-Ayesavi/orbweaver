@@ -18,7 +18,8 @@ MIN_NAME_SCORE = 0.75
 EDITION_DAYS = 120       # one name this far apart is another edition, even at the same address
 CLOSES = "registration_deadline"
 VAGUE = {"usa", "india", "online", "virtual", "remote", "type", "place", "name", "address", "postaladdress", "addresscountry",
-         "addresslocality", "addressregion", "streetaddress", "postalcode", "country", "the", "and", "university", "college", "institute"}
+         "addresslocality", "addressregion", "streetaddress", "postalcode", "country", "the", "and", "university", "college", "institute",
+         "other", "tba", "tbd", "various", "multiple", "locations", "venue"}
 
 
 def fold(s) -> str:

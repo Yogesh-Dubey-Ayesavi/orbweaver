@@ -20,11 +20,11 @@ _TIME = rf"(?:[T ,@]+(?:at\s+)?\d{{1,2}}:\d{{2}}(?::\d{{2}})?\s*(?:[AaPp]\.?[Mm]
 _DATE = rf"(?:\d{{4}}-\d{{2}}-\d{{2}}|{MONTH}\.?\s+{_D},?\s+\d{{4}}|{_D}\s+{MONTH}\.?,?\s+\d{{4}})"
 DATE_RX = re.compile(_DATE + _TIME, re.I)
 _SEP = r"\s*(?:-|–|—|to|until|through)\s*"
-RANGES = [  # (regex, how to read it)
+RANGES = [  # (regex, how to read it); the last digits of a year are not a day: '15 Nov 2026 - 17 Jan 2027'
     (re.compile(rf"({MONTH})\.?\s+({_D}){_SEP}({MONTH})\.?\s+({_D}),?\s+(\d{{4}})", re.I), "m d m d y"),
     (re.compile(rf"({MONTH})\.?\s+({_D}){_SEP}({_D}),?\s+(\d{{4}})", re.I), "m d d y"),
-    (re.compile(rf"({_D}){_SEP}({_D})\s+({MONTH})\.?,?\s+(\d{{4}})", re.I), "d d m y"),
-    (re.compile(rf"({_D})\s+({MONTH}){_SEP}({_D})\s+({MONTH})\.?,?\s+(\d{{4}})", re.I), "d m d m y"),
+    (re.compile(rf"(?<!\d)({_D}){_SEP}({_D})\s+({MONTH})\.?,?\s+(\d{{4}})", re.I), "d d m y"),
+    (re.compile(rf"(?<!\d)({_D})\s+({MONTH}){_SEP}({_D})\s+({MONTH})\.?,?\s+(\d{{4}})", re.I), "d m d m y"),
 ]
 _DP = {"RETURN_AS_TIMEZONE_AWARE": False, "PREFER_DAY_OF_MONTH": "first", "STRICT_PARSING": False}
 _CUR = {"$": "USD", "US$": "USD", "₹": "INR", "RS": "INR", "RS.": "INR", "€": "EUR", "£": "GBP"}

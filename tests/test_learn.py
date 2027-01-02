@@ -999,3 +999,27 @@ def test_a_page_with_control_characters_is_still_read():
     from lxml import html as lhtml
     assert "Oak" in visible_text(signup.parse("<html><body><h1>Oak\x00</h1><p>Hi\x01 there\x1f</p></body></html>"))
     assert "there" in visible_text(lhtml.fromstring("<html><body><p>Hi there</p></body></html>"))
+
+
+def test_a_heading_read_as_every_rows_name_is_not_a_name():
+    from brabble.engine.sites import shared_names
+    heading = [(None, {"name": "AI Events", "url": f"https://{h}/2027"}) for h in ("a.io", "b.com", "c.org", "d.net")]
+    assert shared_names(heading, "name") == {"ai events"}
+    series = [(None, {"name": "Python Meetup", "url": f"https://www.meetup.com/py/events/{i}", "location": f"Town {i}"}) for i in range(5)]
+    assert shared_names(series, "name") == set()
+    mixed = heading[:2] + [(None, {"name": f"Summit {i}", "url": f"https://e{i}.com"}) for i in range(6)]
+    assert shared_names(mixed, "name") == set()      # two rows of eight: not the list's heading
+
+
+def test_where_an_event_is_on_the_map_comes_from_its_page_never_from_a_guess():
+    from lxml import html as lhtml
+    from brabble.engine.enrich import point
+    place = {"@type": "Place", "name": "Hall", "geo": {"@type": "GeoCoordinates", "latitude": "51.5140", "longitude": "-0.1480"}}
+    assert point("", None, place)[:2] == (51.514, -0.148)
+    page = '<html><head><meta property="place:location:latitude" content="12.9354"><meta property="place:location:longitude" content="77.6134"></head></html>'
+    assert point(page, lhtml.fromstring(page), None)[:2] == (12.9354, 77.6134)
+    link = '<a href="https://www.google.com/maps/search/?api=1&query=48.1305,11.5895">map</a>'
+    assert point(link, lhtml.fromstring(link), None)[:2] == (48.1305, 11.5895)
+    two = '{"lat": 40.7128, "lng": -74.0060} {"lat": 34.0522, "lng": -118.2437}'
+    assert point(two, None, None) is None                 # two places on one page: which is the event's is not known
+    assert point('{"latitude": 0.0, "longitude": 0.0}', None, None) is None

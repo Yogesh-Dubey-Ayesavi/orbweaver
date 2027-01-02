@@ -28,7 +28,7 @@ SURE = 0.75
 NUMBER = {"two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8}
 ROMAN = {"i": 1, "ii": 2, "iii": 3, "iv": 4, "v": 5, "vi": 6}
 RANK = re.compile(r"\b(1st|2nd|3rd|first|second|third|winners?|runners?[- ]?up)\b", re.I)
-AMOUNT = re.compile(r"(?:[$€£₹]|\b(?:USD|EUR|GBP|INR|Rs\.?|CAD|AUD|SGD)\s?)\s?\d[\d,.]*(?:\s?(?:k|m|lakhs?|lacs?|crores?|L|million|thousand)\b)?", re.I)
+AMOUNT = re.compile(r"(?:[$€£₹]|\b(?:USD|EUR|GBP|INR|Rs\.?|CAD|AUD|SGD)\s?)\s?\d[\d,.]*(?:\s?(?:k|m|lakhs?|lacs?|crores?|cr|L|million|thousand)\b)?", re.I)
 OTHERS = re.compile(r"^(?:more|other|similar|related|recommended|explore more)\b(?!.*\b(?:info|detail|about|inform)).{3,45}$|^you (?:may|might) (?:also )?like", re.I)
 
 

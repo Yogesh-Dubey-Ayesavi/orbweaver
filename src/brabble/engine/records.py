@@ -121,7 +121,7 @@ def at_path(obj, path):
     for part in re.findall(r"[^.\[\]]+|\[\d+\]", path):
         if part == "*":
             return [x for x in obj.values() if isinstance(x, dict)] if isinstance(obj, dict) else []
-        if part.startswith("["):
+        if re.fullmatch(r"\[\d+\]", part):          # a key may hold brackets too: 'filters[jobs_]'
             i = int(part[1:-1])
             obj = obj[i] if isinstance(obj, list) and len(obj) > i else None
         else:
