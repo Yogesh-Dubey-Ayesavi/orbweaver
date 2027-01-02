@@ -533,3 +533,10 @@ def test_details_run_fills_gaps_from_the_events_own_page_and_keeps_listing_ident
     f = after[0]["fields"]
     assert f["registration_url"] == "https://own.example/orbit/signup"       # a register link, not the login link
     assert f["team_size"] and f["eligibility"] and f["startDate"] == before["startDate"] and f["location"] == "Pune"
+
+
+def test_the_end_of_a_year_is_not_a_day():
+    from brabble.engine import normalize as N
+    assert N.date_range("15 Nov 2026 - 17 Jan 2027") == ("2026-11-15", "2027-01-17")
+    assert N.date_range("17 December 2026 – 10 January 2027") == ("2026-12-17", "2027-01-10")
+    assert N.date_range("10-12 April 2026") == ("2026-04-10", "2026-04-12")

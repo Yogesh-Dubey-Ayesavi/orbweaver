@@ -105,6 +105,14 @@ def _mended(blob):
         return []
 
 
+def _parsed(blob):
+    """A JSON-LD block read by itself, when no library read the page's markup first: sound or mended."""
+    try:
+        return json.loads(blob, strict=False)
+    except ValueError:
+        return _mended(blob)
+
+
 def heading(root):
     """What the page is about: its first main heading, unless that shares no word with the page's own title (a login box
     comes first in the markup of some sites); then the heading that does stand in the title."""
@@ -246,19 +254,21 @@ class Extractor:
 
     # ---- structured data ----------------------------------------------------
     def _structured(self, text, base, root):
-        found = []
+        found, read = [], True
         try:
             import extruct
             data = extruct.extract(text, base_url=base, syntaxes=["json-ld", "microdata", "rdfa"],
                                    uniform=True, errors="ignore")
+        except ImportError:     # without the library JSON-LD is still read below, block by block; never silently lost
+            data, read = {}, False
         except Exception:  # noqa: BLE001 - a malformed block must not hide the rest of the page
-            data = {}
+            data, read = {}, False
         for syntax, method in (("json-ld", "jsonld"), ("microdata", "microdata"), ("rdfa", "rdfa")):
             nodes = data.get(syntax) or []
             for item in self._walk(_resolve_rdfa(nodes) if syntax == "rdfa" else nodes):
                 found.append((method, item))
         for blob in root.xpath("//script[contains(@type, 'ld+json')]/text()")[:30]:
-            for item in self._walk(_mended(blob)):         # markup its own site wrote wrongly
+            for item in self._walk(_mended(blob) if read else _parsed(blob)):   # markup its own site wrote wrongly
                 found.append(("jsonld", item))
         for blob in root.xpath("//script[@type='application/json' or @id='__NEXT_DATA__']/text()")[:10]:
             if len(blob) > 3_000_000:

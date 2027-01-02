@@ -959,6 +959,15 @@ def the_one(s, cands, root, url):
     return min(ahead, key=lambda c: str(c.fields.get("startDate") or "9")) if ahead else None
 
 
+def of_another(name, its_name, its_url, url):
+    """A page may describe the other editions of its event: that one has a page of its own on this site and does not carry this name in full."""
+    words = lambda x: set(re.findall(r"\w{3,}", N.label(x).lower()))      # noqa: E731
+    here, there = (urls.url_key(x or "").split("?")[0].rstrip("/") for x in (url, its_url))
+    if not its_url or here == there or urls.host(url) != urls.host(str(its_url)) or here.startswith(there) or there.startswith(here):
+        return False
+    return not words(name) <= words(its_name)
+
+
 def marked_up(s, body, url, name):
     """({prop: value}, {prop: raw}) from the schema.org markup of the record's own page, when it is about this name."""
     doc = Doc(url=url, final_url=url, content_type="text/html", body=body)
@@ -968,6 +977,7 @@ def marked_up(s, body, url, name):
         return {}, {}
     cands = [c for c in s.ex.from_document(doc, {"include": []})
              if any(e.get("method") in ("jsonld", "microdata", "rdfa") for e in c.evidence.values())]
+    cands = [c for c in cands if not of_another(name, c.fields.get(s.name), c.url or c.fields.get("url"), url)]
     own = the_one(s, cands, root, url)
     words = lambda x: set(re.findall(r"\w{3,}", N.label(x).lower()))      # noqa: E731
     a, b = words(own.fields.get(s.name)) if own else set(), words(name)

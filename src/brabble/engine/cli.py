@@ -84,6 +84,11 @@ def main(argv=None):
     p = sub.add_parser("crawl", help="walk whole sites, page by page, from their sitemaps and links"); target(p, many=False)
     p.add_argument("--only", action="append", help="only sites whose address contains this"); p.add_argument("--pages", type=int, default=150, help="pages per site and run")
     p.add_argument("--workers", type=int, default=32, help="sites walked side by side (each one request at a time)"); p.add_argument("--no-browser", action="store_true")
+    p = sub.add_parser("enrich", help="read each listed record's own page for what only it states: picture, tickets, speakers, map point"); target(p, many=False)
+    p.add_argument("--missing", help="only records lacking one of these fields, separated by commas (default: any stated field or the map point)")
+    p.add_argument("--workers", type=int, default=16, help="pages read side by side (one at a time per website)")
+    p.add_argument("--minutes", type=float, help="stop after this long; the rest is read first next time")
+    p.add_argument("--limit", type=int, help="read at most this many pages")
     p = sub.add_parser("sites", help="learned sites and their state"); target(p, many=False); p.add_argument("--steps", action="store_true")
     p = sub.add_parser("audit", help="what is kept out of the directory, and why"); target(p, many=False)
     p = sub.add_parser("teach", help="thumbs up or down on records: the filter learns from it"); target(p, many=False)
@@ -169,6 +174,13 @@ def _run(args, profiles):
                         todo += [r["url"] for r in conn.execute("SELECT url FROM site_plans WHERE profile=%s AND status IN ('empty','failed','drifted')", (profiles[0].name,))]
                 print(dict(s.learn(profiles[0], todo, args.again or args.unread, args.workers, rest=None if args.urls or args.file else "7d")))
             print("  " + ", ".join(f"{k}={v}" for k, v in web.stats.items()))
+        engine.store.close()
+    elif args.cmd == "enrich":
+        from .crawler import Crawler
+        from .enrich import enrich
+        with Crawler.for_profile(profiles[0], False) as web:      # markup is in the page as sent: no browser, little memory
+            enrich(engine.store, profiles[0], web, missing=args.missing.split(",") if args.missing else None, workers=args.workers,
+                   minutes=args.minutes, limit=args.limit, out=lambda m: print(m, flush=True))
         engine.store.close()
     elif args.cmd == "sites":
         with engine.store.connect() as conn:
